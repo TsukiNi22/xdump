@@ -72,21 +72,7 @@ Front-ends: TTY and Qt, no APK; a local web page later `(assumed)`.
 Code stays portable; Windows and other systems are not planned.
 
 ## Architecture
-```text
-include/xdump/ and src/xdump/
-  core/        profile/, module/, plan/, state/
-  distro/      fedora/, debian/, arch/
-  actions/     packages/, files/, dconf/, services/, script/
-  safety/      backup/, revert/, trust/, secrets/
-  capture/
-  sync/        folder/, git/, bundle/
-  helper/      the only code that runs as root
-  ui/{gui,tty}/
-profiles/example/
-tests/         containers of the 3 families
-```
-Reused: libx (ui, term widgets, app, privileged helper); xsuite installs the xsuite apps, xdump calls it instead of
-repeating it `(assumed)`.
+See [ARCHITECTURE](ARCHITECTURE.md).
 
 ## Git sync
 Commit automatic; push only after your confirmation, with a secret scan and a public-remote warning.
