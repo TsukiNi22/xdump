@@ -74,7 +74,8 @@ int xdump::cli::capture_machine(xdump::host::IHost& host, const xdump::workspace
     for (const std::string& note: result.notes)
         io.out << note << "\n";
     io.out << folder.string() << ": " << result.packages << " packages, " << result.flatpaks << " flatpaks, "
-           << result.files << " files, " << result.services << " services\n"
+           << result.files << " files, " << result.services << " services, "
+           << result.settings << " settings, " << result.shortcuts << " shortcuts\n"
            << "Read it before sharing it, then: xdump --profile " << folder.string() << " plan" << std::endl;
     return OK;
 }

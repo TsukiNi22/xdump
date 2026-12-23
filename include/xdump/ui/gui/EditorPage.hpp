@@ -31,6 +31,7 @@ File Description:
     #include <functional>                        // std::function
     #include <QLineEdit>                         // QLineEdit
     #include <QCheckBox>                         // QCheckBox
+    #include <QComboBox>                         // QComboBox
     #include <optional>                          // std::optional
     #include <QWidget>                           // QWidget
     #include <string>                            // std::string
@@ -64,11 +65,18 @@ class EditorPage: public QWidget {
         QPlainTextEdit* _flatpaks = nullptr;
         QTableWidget* _files = nullptr;
         QTableWidget* _services = nullptr;
+        QComboBox* _scheme = nullptr;
+        QLineEdit* _gtk = nullptr;
+        QLineEdit* _icons = nullptr;
+        QLineEdit* _cursor = nullptr;
+        QTableWidget* _shortcuts = nullptr;
+        QTableWidget* _settings = nullptr;
 
         // ---------- Pre-Function -------- //
         /* window */
         _cold QWidget* formPanel_(void);
         _cold QWidget* tablesPanel_(void);
+        _cold QWidget* desktopPanel_(void);
         void show_(const std::string& name);
         void fill_(const xdump::profile::Module& module);
         _nodiscard xdump::profile::Module read_(void) const; // what the fields say

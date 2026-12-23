@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 set(TARGET xdump)
 set(CMAKE_CXX_COMPILER clang++)
-project(${TARGET} VERSION 0.3.0 LANGUAGES CXX)
+project(${TARGET} VERSION 1.0.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -83,9 +83,11 @@ set(SRC_CORE
 
     ## Core (sub-part: action)
     src/xdump/core/action/Packages.cpp
+    src/xdump/core/action/Shortcuts.cpp
     src/xdump/core/action/Services.cpp
     src/xdump/core/action/actions.cpp
     src/xdump/core/action/Flatpak.cpp
+    src/xdump/core/action/Desktop.cpp
     src/xdump/core/action/Script.cpp
     src/xdump/core/action/Files.cpp
 
@@ -107,8 +109,10 @@ set(SRC_CORE
 
     ## Core (sub-part: capture)
     src/xdump/core/capture/capture.cpp
+    src/xdump/core/capture/gnome.cpp
 
     ## Platform
+    src/xdump/platform/linux/gnome/gsettings.cpp
     src/xdump/platform/linux/fedora/Fedora.cpp
     src/xdump/platform/linux/debian/Debian.cpp
     src/xdump/platform/linux/arch/Arch.cpp
@@ -236,9 +240,16 @@ x_packaging_begin(
     STABLE ${XDUMP_STABLE_RELEASE}
     RELEASE "${PACKAGE_RELEASE}"
 )
+# DEB and Arch packages list no shared library by themselves
+set(XDUMP_DEB_GUI "")
+set(XDUMP_ARCH_GUI "")
+if(XDUMP_WITH_GUI)
+    set(XDUMP_DEB_GUI "libqt6widgets6t64 | libqt6widgets6")
+    set(XDUMP_ARCH_GUI qt6-base)
+endif()
 x_package(NAME ${TARGET} SUMMARY "Rebuilds a Linux setup from one editable profile"
     RPM curl git openssl-libs bash
-    DEB curl git "libssl3 | libssl3t64" bash
-    ARCH curl git openssl bash
+    DEB curl git "libssl3 | libssl3t64" bash ${XDUMP_DEB_GUI}
+    ARCH curl git openssl bash ${XDUMP_ARCH_GUI}
 )
 x_packaging_end()

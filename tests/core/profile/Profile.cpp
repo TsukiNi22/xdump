@@ -134,6 +134,17 @@ TEST(SortModules, UnknownNeedAndCycle) {
     EXPECT_EQ(tests::tools::thrown([&] {(void)xdump::profile::sort_modules(modules);}), utils::exception::InternalCode::Parser);
 }
 
+TEST(Profile, TwoShortcutsOfOneNameRefused) {
+    const tests::tools::Machine machine;
+    const std::string shortcut = "[[shortcuts]]\nbinding = \"<Super>a\"\ncommand = \"c\"\nname = ";
+    machine.module("one", shortcut + "\"Files\"\n");
+    machine.module("two", shortcut + "\"files\"\n");
+    machine.listing({"one", "two"});
+    xdump::profile::Profile profile;
+
+    EXPECT_EQ(tests::tools::thrown([&] {profile.load(machine.profile());}), utils::exception::InternalCode::Parser);
+}
+
 TEST(Profile, TheExampleLoadsAndItsFilesExist) {
     const std::filesystem::path folder = std::filesystem::path(TESTS_PROFILES_DIR) / "example";
     xdump::profile::Profile profile;

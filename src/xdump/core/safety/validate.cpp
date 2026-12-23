@@ -31,6 +31,19 @@ bool xdump::safety::is_identifier(std::string_view name)
     });
 }
 
+std::string xdump::safety::slug(std::string_view name)
+{
+    std::string text;
+
+    for (const char c: name) {
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) text += c;
+        else if (c >= 'A' && c <= 'Z') text += static_cast<char>(c - 'A' + 'a');
+        else if (!text.empty() && text.back() != '-') text += '-';
+    }
+    if (!text.empty() && text.back() == '-') text.pop_back();
+    return text;
+}
+
 bool xdump::safety::is_token(std::string_view word)
 {
     constexpr std::string_view others = "._+-@:/";

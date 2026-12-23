@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
+## [1.0.0]
+
+### Added
+- Desktop modules (GNOME): `[theme]`, `[[settings]]` (gsettings or dconf) and `[[shortcuts]]`, each with its revert; shown in the plan and before approval
+- Capture of the theme, the common desktop preferences and the custom shortcuts, secrets left out
+- Editor of the window: theme, settings and shortcuts
+- Packages (RPM, DEB, Arch), `setup.sh`, `xsuite.toml`, CI and HTML documentation
+
 ## [0.3.0]
 
 ### Added

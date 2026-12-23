@@ -32,7 +32,7 @@ namespace xdump::profile { // namespace start
 /* PROTOTYPE */
 
 // Writes module.toml (title, description, category, needs, optional, when, packages, flatpaks, files,
-// services), comments and other keys kept. A result the profile can't load is taken back.
+// services, theme, settings, shortcuts), comments and other keys kept. A result the profile can't load is taken back.
 // Throws InvalidArgument: bad name, Parser, Read, Write
 void save_module(const std::filesystem::path& profile, const xdump::profile::Module& module);
 // New empty module, listed last. Throws InvalidArgument: bad name or already there, Write

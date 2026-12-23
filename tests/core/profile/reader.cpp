@@ -102,6 +102,25 @@ TEST(Reader, ReadsEveryEntry) {
     EXPECT_TRUE(module.rootScript);
 }
 
+TEST(Reader, ReadsTheDesktopEntries) {
+    const tests::tools::Machine machine;
+
+    const xdump::profile::Module module = read_toml(machine,
+        "[theme]\ncolor-scheme = \"prefer-dark\"\nicons = \"Example\"\n"
+        "[[settings]]\nschema = \"org.example\"\nkey = \"count\"\nvalue = 3\n"
+        "[[settings]]\ndconf = \"/org/example/on\"\nvalue = true\n"
+        "[[shortcuts]]\nname = \"Terminal\"\nbinding = \"<Super>t\"\ncommand = \"term --new\"\n");
+
+    EXPECT_EQ(module.theme.colorScheme, "prefer-dark");
+    EXPECT_EQ(module.theme.icons, "Example");
+    ASSERT_EQ(module.settings.size(), 2u);
+    EXPECT_EQ(module.settings[0].value, "3");
+    EXPECT_TRUE(module.settings[1].schema.empty());
+    EXPECT_EQ(module.settings[1].value, "true");
+    ASSERT_EQ(module.shortcuts.size(), 1u);
+    EXPECT_EQ(module.shortcuts[0].command, "term --new");
+}
+
 TEST(Reader, RefusesDangerousEntries) {
     const tests::tools::Machine machine;
     const std::vector<std::string> wrong = {
@@ -117,6 +136,12 @@ TEST(Reader, RefusesDangerousEntries) {
         "[[services]]\nname = \"a.service\"\nscope = \"all\"\n",
         "[names.fd]\nfedora = \"-x\"\n",
         "not toml",
+        "[theme]\ncolor-scheme = \"blue\"\n",
+        "[[settings]]\nschema = \"org.example\"\nkey = \"--help\"\nvalue = 1\n",
+        "[[settings]]\ndconf = \"relative/path\"\nvalue = 1\n",
+        "[[settings]]\nschema = \"org.example\"\nkey = \"k\"\n",
+        "[[shortcuts]]\nname = \"x\"\ncommand = \"c\"\n",
+        "[[shortcuts]]\nname = \"---\"\nbinding = \"<Super>a\"\ncommand = \"c\"\n",
     };
 
     for (const std::string& toml: wrong)

@@ -20,3 +20,13 @@ What the unit tests can't check: a real terminal, a real password prompt, real p
 
 ## Sync
 - [ ] `xdump sync git <private repository>` then `push` and `pull` on a second machine; a public repository asks again
+
+## Desktop (GNOME, in a VM)
+- [ ] `apply desktop` of the example: dark theme, weekday in the clock, `Super+Return` opens a terminal; the shortcuts that were there still work
+- [ ] `revert desktop`: theme, clock and shortcut list back to what they were
+- [ ] `capture` on a tweaked desktop, then apply in a fresh VM: same theme, preferences and shortcuts
+- [ ] The same profile in a session without GNOME: the module is skipped, nothing else fails
+
+## Packages
+- [ ] Packages built by the CI install on fedora, debian and arch; the window starts from the menu of the desktop
+- [ ] `setup.sh --install` on a fresh machine

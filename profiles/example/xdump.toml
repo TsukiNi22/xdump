@@ -3,4 +3,4 @@ name = "example"
 description = "Development tools, a shell, a terminal and a few dotfiles"
 
 # Applied in this order, `needs` of a module first
-modules = ["base", "shell", "git", "terminal", "editor", "containers", "apps"]
+modules = ["base", "shell", "git", "terminal", "editor", "containers", "apps", "desktop"]

@@ -48,6 +48,28 @@ struct ServiceEntry {
     bool user = true; // unit of the user, else of the system
 };
 
+// A gsettings key, or a dconf path as `key` when `schema` is empty
+struct SettingEntry {
+    std::string schema; // "org.gnome.desktop.interface", "schema:/path/" when relocatable
+    std::string key;    // "color-scheme", "/org/gnome/shell/extensions/example/size"
+    std::string value;  // text of GVariant, as `gsettings set` and `dconf write` take it
+};
+
+// A custom keyboard shortcut of GNOME
+struct ShortcutEntry {
+    std::string name;
+    std::string binding; // "<Super>Return"
+    std::string command;
+};
+
+// Names of the themes, empty: left as it is
+struct Theme {
+    std::string colorScheme; // "default", "prefer-dark", "prefer-light"
+    std::string gtk;
+    std::string icons;
+    std::string cursor;
+};
+
 // Every list given must match, an empty list always does
 struct Condition {
     std::vector<std::string> families; // "fedora", "debian", "arch"
@@ -68,6 +90,9 @@ struct Module {
     std::vector<std::string> flatpaks;
     std::vector<xdump::profile::FileEntry> files;
     std::vector<xdump::profile::ServiceEntry> services;
+    xdump::profile::Theme theme;
+    std::vector<xdump::profile::SettingEntry> settings;
+    std::vector<xdump::profile::ShortcutEntry> shortcuts;
     std::filesystem::path folder; // modules/<name>
     bool applyScript = false; // apply.sh is there
     bool revertScript = false;

@@ -24,11 +24,14 @@ File Description:
     #include <utils/utils.hpp>  // _nodiscard
     #include <string_view>      // std::string_view
     #include <filesystem>       // std::filesystem::path
+    #include <string>           // std::string
 
 namespace xdump::safety { // namespace start
 //----------------------------------------------------------------//
 /* PROTOTYPE */
 
+// Lower case letters and digits of a name, the rest as single '-'
+_nodiscard std::string slug(std::string_view name);
 // Lower case letters, digits, '-' and '_': module and profile names
 _nodiscard bool is_identifier(std::string_view name);
 

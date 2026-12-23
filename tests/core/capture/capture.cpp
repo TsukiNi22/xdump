@@ -79,6 +79,33 @@ TEST(CaptureProfile, EmptyMachine) {
     EXPECT_EQ(result.packages + result.flatpaks + result.files + result.services, 0u);
 }
 
+TEST(CaptureProfile, TakesTheDesktop) {
+    tests::tools::Machine machine;
+    machine.host.settings["org.gnome.desktop.interface color-scheme"] = "'prefer-dark'";
+    machine.host.settings["org.gnome.shell favorite-apps"] = "['org.example.App.desktop']";
+    machine.host.settings["org.gnome.settings-daemon.plugins.media-keys custom-keybindings"] = "['/one/', '/two/']";
+    for (const std::string path: {"/one/", "/two/"}) {
+        const std::string schema = "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:" + path + " ";
+        machine.host.settings[schema + "name"] = "'" + path.substr(1, 3) + "'";
+        machine.host.settings[schema + "binding"] = "'<Super>a'";
+        machine.host.settings[schema + "command"] = "'term'";
+    }
+    // A secret in a command, made here so no scanner sees one
+    machine.host.settings["org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/two/ command"] =
+        std::string("'run --pass") + "word=abcdef'";
+
+    const xdump::capture::Result result = capture(machine);
+    xdump::profile::Profile profile;
+    profile.load(machine.profile());
+
+    ASSERT_EQ(profile.modules().size(), 1u);
+    EXPECT_EQ(profile.modules()[0].theme.colorScheme, "prefer-dark");
+    EXPECT_EQ(profile.modules()[0].settings.size(), 1u);
+    EXPECT_EQ(profile.modules()[0].shortcuts.size(), 1u);
+    EXPECT_EQ(result.settings, 2u);
+    EXPECT_EQ(result.shortcuts, 1u);
+}
+
 TEST(CaptureProfile, FolderNotEmpty) {
     tests::tools::Machine machine;
     tests::tools::write(machine.profile() / "kept", "x");

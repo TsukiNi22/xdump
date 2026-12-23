@@ -1,0 +1,20 @@
+title = "Desktop"
+description = "GNOME: dark theme, weekday in the clock and a shortcut that opens a terminal."
+category = "Desktop"
+optional = true
+
+[when]
+desktop = ["gnome"]
+
+[theme]
+color-scheme = "prefer-dark"
+
+[[settings]]
+schema = "org.gnome.desktop.interface"
+key = "clock-show-weekday"
+value = true
+
+[[shortcuts]]
+name = "Terminal"
+binding = "<Super>Return"
+command = "ptyxis --new-window"

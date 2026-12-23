@@ -20,8 +20,10 @@ set(SRC
 
     # Core (sub-part: action)
     core/action/Packages.cpp
+    core/action/Shortcuts.cpp
     core/action/Services.cpp
     core/action/Flatpak.cpp
+    core/action/Desktop.cpp
     core/action/Script.cpp
     core/action/Files.cpp
 
@@ -45,6 +47,7 @@ set(SRC
     core/capture/capture.cpp
 
     # Platform
+    platform/linux/gnome/gsettings.cpp
     platform/family.cpp
 
     # Helper

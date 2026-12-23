@@ -20,9 +20,11 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xdump/core/action/Packages.hpp"
+#include "xdump/core/action/Desktop.hpp"
 #include "xdump/core/plan/Engine.hpp"
 #include <x/app/system.hpp>
 #include <algorithm>
+#include <utility>
 #include <chrono>
 
 static std::string joined(const std::vector<std::string>& words)
@@ -254,6 +256,10 @@ std::vector<std::string> xdump::plan::Engine::review(void) const
         }
         for (const xdump::profile::ServiceEntry& service: module.services)
             lines.push_back(prefix + "enables " + service.name + (service.user ? " of the user" : " of the system, as root"));
+        for (const xdump::profile::SettingEntry& entry: xdump::action::module_settings(module))
+            lines.push_back(prefix + "sets " + (entry.schema.empty() ? "" : entry.schema + " ") + entry.key + " = " + entry.value);
+        for (const xdump::profile::ShortcutEntry& entry: module.shortcuts)
+            lines.push_back(prefix + "shortcut " + entry.binding + " runs: " + entry.command);
     }
     return lines;
 }

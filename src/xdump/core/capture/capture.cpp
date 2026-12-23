@@ -22,6 +22,7 @@ File Description:
 #include "xdump/core/safety/validate.hpp"
 #include "xdump/core/capture/capture.hpp"
 #include "xdump/core/safety/secrets.hpp"
+#include "xdump/core/capture/gnome.hpp"
 #include "xdump/core/safety/walk.hpp"
 #include <x/app/settings/Document.hpp>
 #include <x/app/paths/files.hpp>
@@ -209,6 +210,14 @@ xdump::capture::Result xdump::capture::capture_profile(xdump::host::IHost& host,
         module["services"] = std::move(services);
         write_toml(folder / "modules" / "services" / "module.toml", std::move(module));
         modules.push_back("services");
+    }
+
+    x::app::Value desktop = xdump::capture::capture_desktop(host, result);
+    if (!desktop.empty()) {
+        desktop.update(captured_module("Desktop", "Desktop"));
+        desktop["when"]["desktop"] = x::app::Value::array({"gnome"});
+        write_toml(folder / "modules" / "desktop" / "module.toml", std::move(desktop));
+        modules.push_back("desktop");
     }
 
     const std::string name = folder.filename().string();

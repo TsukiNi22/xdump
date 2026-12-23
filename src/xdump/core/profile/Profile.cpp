@@ -24,6 +24,7 @@ File Description:
 #include "xdump/core/profile/reader.hpp"
 #include <x/app/settings/Document.hpp>
 #include <algorithm>
+#include <utility>
 #include <set>
 
 _noreturn static void invalid(const std::string& message)
@@ -94,6 +95,12 @@ void xdump::profile::Profile::load(const std::filesystem::path& folder)
         }
         modules.push_back(std::move(module));
     }
+
+    std::set<std::string> shortcuts; // each one has its path, made from its name
+
+    for (const xdump::profile::Module& module: modules)
+        for (const xdump::profile::ShortcutEntry& entry: module.shortcuts)
+            if (!shortcuts.insert(xdump::safety::slug(entry.name)).second) invalid("two shortcuts with the same name: " + entry.name);
 
     this->_folder = folder;
     this->_name = name;

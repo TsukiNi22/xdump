@@ -26,6 +26,8 @@ File Description:
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
+#include <algorithm>
+#include <utility>
 
 static std::vector<std::string> words(const QString& text)
 {
@@ -69,14 +71,22 @@ static QTableWidget* make_table(QWidget* parent, const QStringList& headers, con
     return table;
 }
 
+static void add_cells(QTableWidget* table, const std::vector<std::string>& cells)
+{
+    const int row = table->rowCount();
+
+    table->insertRow(row);
+    for (std::size_t i = 0; i < cells.size(); ++i)
+        table->setItem(row, static_cast<int>(i), new QTableWidgetItem(QString::fromStdString(cells[i])));
+}
+
+// A row whose last column is a box to tick
 static void add_row(QTableWidget* table, const std::vector<std::string>& cells, const bool checked)
 {
     const int row = table->rowCount();
     QTableWidgetItem* box = new QTableWidgetItem();
 
-    table->insertRow(row);
-    for (std::size_t i = 0; i < cells.size(); ++i)
-        table->setItem(row, static_cast<int>(i), new QTableWidgetItem(QString::fromStdString(cells[i])));
+    add_cells(table, cells);
     box->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
     box->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
     table->setItem(row, static_cast<int>(cells.size()), box);
@@ -94,6 +104,27 @@ static bool ticked(const QTableWidget* table, const int row, const int column)
     const QTableWidgetItem* item = table->item(row, column);
 
     return item != nullptr && item->checkState() == Qt::Checked;
+}
+
+// A title, a table, and the buttons that add and delete its rows
+static void add_block(QVBoxLayout* layout, QTableWidget* table, const QString& title, const QString& add, const QString& drop,
+    std::function<void(void)> addRow)
+{
+    QHBoxLayout* bar = new QHBoxLayout();
+    QPushButton* addButton = x::ui::make_button(add, x::ui::ButtonKind::Normal);
+    QPushButton* dropButton = x::ui::make_button(drop, x::ui::ButtonKind::Ghost);
+
+    bar->addWidget(addButton);
+    bar->addWidget(dropButton);
+    bar->addStretch(1);
+    layout->addWidget(x::ui::make_label(title, x::ui::Role::Subtitle));
+    layout->addWidget(table);
+    layout->addLayout(bar);
+
+    QObject::connect(addButton, &QPushButton::clicked, table, std::move(addRow));
+    QObject::connect(dropButton, &QPushButton::clicked, table, [table]() {
+        if (table->currentRow() >= 0) table->removeRow(table->currentRow());
+    });
 }
 
 QWidget* xdump::gui::EditorPage::formPanel_(void)
@@ -133,40 +164,52 @@ QWidget* xdump::gui::EditorPage::tablesPanel_(void)
 {
     QWidget* panel = new QWidget(this);
     QVBoxLayout* layout = new QVBoxLayout(panel);
-    QHBoxLayout* fileBar = new QHBoxLayout();
-    QHBoxLayout* serviceBar = new QHBoxLayout();
-    QPushButton* addFile = x::ui::make_button(this->_state.tr("editor.addfile"), x::ui::ButtonKind::Normal);
-    QPushButton* dropFile = x::ui::make_button(this->_state.tr("editor.delete"), x::ui::ButtonKind::Ghost);
-    QPushButton* addService = x::ui::make_button(this->_state.tr("editor.addservice"), x::ui::ButtonKind::Normal);
-    QPushButton* dropService = x::ui::make_button(this->_state.tr("editor.delete"), x::ui::ButtonKind::Ghost);
+    const QString drop = this->_state.tr("editor.delete");
 
     this->_files = make_table(panel, {this->_state.tr("editor.source"), this->_state.tr("editor.target"), this->_state.tr("editor.link")},
         this->_state.tr("editor.files"));
     this->_services = make_table(panel, {this->_state.tr("editor.unit"), this->_state.tr("editor.system")},
         this->_state.tr("editor.services"));
 
-    fileBar->addWidget(addFile);
-    fileBar->addWidget(dropFile);
-    fileBar->addStretch(1);
-    serviceBar->addWidget(addService);
-    serviceBar->addWidget(dropService);
-    serviceBar->addStretch(1);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(x::ui::make_label(this->_state.tr("editor.files"), x::ui::Role::Subtitle));
-    layout->addWidget(this->_files);
-    layout->addLayout(fileBar);
-    layout->addWidget(x::ui::make_label(this->_state.tr("editor.services"), x::ui::Role::Subtitle));
-    layout->addWidget(this->_services);
-    layout->addLayout(serviceBar);
+    add_block(layout, this->_files, this->_state.tr("editor.files"), this->_state.tr("editor.addfile"), drop,
+        [this]() {this->addFile_();});
+    add_block(layout, this->_services, this->_state.tr("editor.services"), this->_state.tr("editor.addservice"), drop,
+        [this]() {add_row(this->_services, {""}, false);});
+    layout->addWidget(this->desktopPanel_());
+    return panel;
+}
 
-    QObject::connect(addFile, &QPushButton::clicked, this, [this]() {this->addFile_();});
-    QObject::connect(dropFile, &QPushButton::clicked, this, [this]() {
-        if (this->_files->currentRow() >= 0) this->_files->removeRow(this->_files->currentRow());
-    });
-    QObject::connect(addService, &QPushButton::clicked, this, [this]() {add_row(this->_services, {""}, false);});
-    QObject::connect(dropService, &QPushButton::clicked, this, [this]() {
-        if (this->_services->currentRow() >= 0) this->_services->removeRow(this->_services->currentRow());
-    });
+QWidget* xdump::gui::EditorPage::desktopPanel_(void)
+{
+    QWidget* panel = new QWidget(this);
+    QVBoxLayout* layout = new QVBoxLayout(panel);
+    QFormLayout* theme = new QFormLayout();
+    const QString drop = this->_state.tr("editor.delete");
+
+    this->_scheme = new QComboBox(panel);
+    this->_scheme->addItem(this->_state.tr("editor.unchanged"), QString());
+    for (const char* scheme: {"default", "prefer-dark", "prefer-light"})
+        this->_scheme->addItem(scheme, QString(scheme));
+    this->_gtk = new QLineEdit(panel);
+    this->_icons = new QLineEdit(panel);
+    this->_cursor = new QLineEdit(panel);
+    this->_shortcuts = make_table(panel, {this->_state.tr("editor.shortcutname"), this->_state.tr("editor.binding"),
+        this->_state.tr("editor.command")}, this->_state.tr("editor.shortcuts"));
+    this->_settings = make_table(panel, {this->_state.tr("editor.schema"), this->_state.tr("editor.key"),
+        this->_state.tr("editor.value")}, this->_state.tr("editor.settings"));
+
+    theme->addRow(this->_state.tr("editor.colorscheme"), this->_scheme);
+    theme->addRow(this->_state.tr("editor.gtk"), this->_gtk);
+    theme->addRow(this->_state.tr("editor.icons"), this->_icons);
+    theme->addRow(this->_state.tr("editor.cursor"), this->_cursor);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(x::ui::make_label(this->_state.tr("editor.theme"), x::ui::Role::Subtitle));
+    layout->addLayout(theme);
+    add_block(layout, this->_shortcuts, this->_state.tr("editor.shortcuts"), this->_state.tr("editor.addshortcut"), drop,
+        [this]() {add_cells(this->_shortcuts, {"", "", ""});});
+    add_block(layout, this->_settings, this->_state.tr("editor.settings"), this->_state.tr("editor.addsetting"), drop,
+        [this]() {add_cells(this->_settings, {"", "", ""});});
     return panel;
 }
 
@@ -193,6 +236,17 @@ void xdump::gui::EditorPage::fill_(const xdump::profile::Module& module)
     this->_services->setRowCount(0);
     for (const xdump::profile::ServiceEntry& entry: module.services)
         add_row(this->_services, {entry.name}, !entry.user);
+
+    this->_scheme->setCurrentIndex(std::max(0, this->_scheme->findData(QString::fromStdString(module.theme.colorScheme))));
+    this->_gtk->setText(QString::fromStdString(module.theme.gtk));
+    this->_icons->setText(QString::fromStdString(module.theme.icons));
+    this->_cursor->setText(QString::fromStdString(module.theme.cursor));
+    this->_shortcuts->setRowCount(0);
+    for (const xdump::profile::ShortcutEntry& entry: module.shortcuts)
+        add_cells(this->_shortcuts, {entry.name, entry.binding, entry.command});
+    this->_settings->setRowCount(0);
+    for (const xdump::profile::SettingEntry& entry: module.settings)
+        add_cells(this->_settings, {entry.schema, entry.key, entry.value});
 }
 
 xdump::profile::Module xdump::gui::EditorPage::read_(void) const
@@ -225,5 +279,16 @@ xdump::profile::Module xdump::gui::EditorPage::read_(void) const
     for (int row = 0; row < this->_services->rowCount(); ++row)
         if (!cell(this->_services, row, 0).empty())
             module.services.push_back({cell(this->_services, row, 0), !ticked(this->_services, row, 1)});
+
+    module.theme = {this->_scheme->currentData().toString().toStdString(), this->_gtk->text().trimmed().toStdString(),
+        this->_icons->text().trimmed().toStdString(), this->_cursor->text().trimmed().toStdString()};
+    module.shortcuts.clear();
+    for (int row = 0; row < this->_shortcuts->rowCount(); ++row)
+        if (!cell(this->_shortcuts, row, 0).empty())
+            module.shortcuts.push_back({cell(this->_shortcuts, row, 0), cell(this->_shortcuts, row, 1), cell(this->_shortcuts, row, 2)});
+    module.settings.clear();
+    for (int row = 0; row < this->_settings->rowCount(); ++row)
+        if (!cell(this->_settings, row, 1).empty())
+            module.settings.push_back({cell(this->_settings, row, 0), cell(this->_settings, row, 1), cell(this->_settings, row, 2)});
     return module;
 }

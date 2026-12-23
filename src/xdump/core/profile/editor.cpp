@@ -30,6 +30,7 @@ File Description:
 #include <system_error>
 #include <algorithm>
 #include <optional>
+#include <utility>
 #include <vector>
 
 _noreturn static void refused(const utils::exception::InternalCode code, const std::string& message)
@@ -116,6 +117,36 @@ static void put_entries(x::app::Value& values, const xdump::profile::Module& mod
     else values["services"] = services;
 }
 
+static void put_theme(x::app::Value& values, const xdump::profile::Theme& theme)
+{
+    const std::pair<const char*, const std::string*> names[] = {{"color-scheme", &theme.colorScheme},
+        {"gtk", &theme.gtk}, {"icons", &theme.icons}, {"cursor", &theme.cursor}};
+    x::app::Value table = x::app::Value::object();
+
+    for (const auto &[key, name]: names)
+        put_string(table, key, *name);
+    if (table.empty()) (void)values.erase("theme");
+    else values["theme"] = table;
+}
+
+static void put_desktop(x::app::Value& values, const xdump::profile::Module& module)
+{
+    x::app::Value settings = x::app::Value::array();
+    x::app::Value shortcuts = x::app::Value::array();
+
+    for (const xdump::profile::SettingEntry& entry: module.settings) {
+        if (entry.schema.empty()) settings.push_back({{"dconf", entry.key}, {"value", entry.value}});
+        else settings.push_back({{"schema", entry.schema}, {"key", entry.key}, {"value", entry.value}});
+    }
+    for (const xdump::profile::ShortcutEntry& entry: module.shortcuts)
+        shortcuts.push_back({{"name", entry.name}, {"binding", entry.binding}, {"command", entry.command}});
+
+    if (settings.empty()) (void)values.erase("settings");
+    else values["settings"] = settings;
+    if (shortcuts.empty()) (void)values.erase("shortcuts");
+    else values["shortcuts"] = shortcuts;
+}
+
 // Throws when the profile can no longer be loaded
 static void check_profile(const std::filesystem::path& folder)
 {
@@ -144,6 +175,8 @@ void xdump::profile::save_module(const std::filesystem::path& profile, const xdu
     put_packages(values, module);
     put_flatpaks(values, module.flatpaks);
     put_entries(values, module);
+    put_theme(values, module.theme);
+    put_desktop(values, module);
     document.save();
 
     try {

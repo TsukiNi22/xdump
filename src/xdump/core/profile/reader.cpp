@@ -24,6 +24,7 @@ File Description:
 #include <x/app/settings/Document.hpp>
 #include <system_error>
 #include <algorithm>
+#include <utility>
 
 _noreturn static void invalid(std::string_view where, std::string_view message)
 {
@@ -162,6 +163,82 @@ static void read_services(xdump::profile::Module& module, const x::app::Value& v
     }
 }
 
+// One line of text, not empty, at most `size` bytes
+static bool single_line(const std::string& text, const std::size_t size)
+{
+    return !text.empty() && text.size() <= size && text.find_first_of(std::string_view("\n\r\0", 3)) == std::string::npos;
+}
+
+static void read_theme(xdump::profile::Module& module, const x::app::Value& values, std::string_view where)
+{
+    if (!values.contains("theme")) return;
+
+    const x::app::Value& theme = values.at("theme");
+
+    if (!theme.is_object()) invalid(where, "theme must be a table");
+    module.theme.colorScheme = xdump::profile::read_string(theme, "color-scheme", where);
+    module.theme.gtk = xdump::profile::read_string(theme, "gtk", where);
+    module.theme.icons = xdump::profile::read_string(theme, "icons", where);
+    module.theme.cursor = xdump::profile::read_string(theme, "cursor", where);
+    for (const std::string* name: {&module.theme.gtk, &module.theme.icons, &module.theme.cursor})
+        if (!name->empty() && !single_line(*name, 200)) invalid(where, "invalid theme name");
+
+    const std::string& scheme = module.theme.colorScheme;
+
+    if (!scheme.empty() && scheme != "default" && scheme != "prefer-dark" && scheme != "prefer-light")
+        invalid(where, "theme.color-scheme is default, prefer-dark or prefer-light");
+}
+
+// A boolean or a number of TOML is its text
+static std::string read_value(const x::app::Value& table, std::string_view where)
+{
+    if (!table.contains("value")) invalid(where, "settings.value is missing");
+
+    const x::app::Value& value = table.at("value");
+
+    if (value.is_boolean() || value.is_number()) return value.dump();
+    if (!value.is_string() || !single_line(value.get<std::string>(), 4096))
+        invalid(where, "settings.value is one line of text, a number or true / false");
+    return value.get<std::string>();
+}
+
+static void read_settings(xdump::profile::Module& module, const x::app::Value& values, std::string_view where)
+{
+    for (const x::app::Value& table: read_tables(values, "settings", where)) {
+        xdump::profile::SettingEntry entry;
+        const std::string path = xdump::profile::read_string(table, "dconf", where);
+
+        entry.value = read_value(table, where);
+        if (!path.empty()) {
+            if (!path.starts_with('/') || path.ends_with('/') || !xdump::safety::is_token(path))
+                invalid(where, "settings.dconf is the path of a key: '" + path + "'");
+            entry.key = path;
+        } else {
+            entry.schema = xdump::profile::read_string(table, "schema", where);
+            entry.key = xdump::profile::read_string(table, "key", where);
+            if (!xdump::safety::is_token(entry.schema) || !xdump::safety::is_token(entry.key))
+                invalid(where, "settings needs schema and key, or dconf: '" + entry.schema + " " + entry.key + "'");
+        }
+        module.settings.push_back(std::move(entry));
+    }
+}
+
+static void read_shortcuts(xdump::profile::Module& module, const x::app::Value& values, std::string_view where)
+{
+    for (const x::app::Value& table: read_tables(values, "shortcuts", where)) {
+        xdump::profile::ShortcutEntry entry;
+
+        entry.name = xdump::profile::read_string(table, "name", where);
+        entry.binding = xdump::profile::read_string(table, "binding", where);
+        entry.command = xdump::profile::read_string(table, "command", where);
+        if (!single_line(entry.name, 100) || xdump::safety::slug(entry.name).empty())
+            invalid(where, "shortcuts.name is one line with a letter or a digit");
+        if (!single_line(entry.binding, 100)) invalid(where, "shortcuts.binding is missing: " + entry.name);
+        if (!single_line(entry.command, 4096)) invalid(where, "shortcuts.command is missing: " + entry.name);
+        module.shortcuts.push_back(std::move(entry));
+    }
+}
+
 xdump::profile::Module xdump::profile::read_module(const std::filesystem::path& folder)
 {
     xdump::profile::Module module;
@@ -186,6 +263,9 @@ xdump::profile::Module xdump::profile::read_module(const std::filesystem::path& 
     if (values.contains("flatpak")) module.flatpaks = read_tokens(values.at("flatpak"), "apps", where);
     read_files(module, values, where);
     read_services(module, values, where);
+    read_theme(module, values, where);
+    read_settings(module, values, where);
+    read_shortcuts(module, values, where);
 
     std::error_code error;
     module.applyScript = std::filesystem::is_regular_file(folder / "apply.sh", error);

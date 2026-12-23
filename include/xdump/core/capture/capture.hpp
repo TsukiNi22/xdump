@@ -43,6 +43,8 @@ struct Result {
     std::size_t flatpaks = 0;
     std::size_t services = 0;
     std::size_t files = 0;
+    std::size_t settings = 0;  // of the desktop, the theme included
+    std::size_t shortcuts = 0;
     std::vector<std::string> notes; // what was left out, and why
 };
 
@@ -51,7 +53,7 @@ struct Result {
 
 /*
  * A new profile in `folder`, missing or empty, from the packages asked for, the flatpaks, the services of
- * the user and the known dotfiles. Reads the machine only. Secrets are left out.
+ * the user, the known dotfiles and the desktop. Reads the machine only. Secrets are left out.
  * Throws InvalidArgument: folder not empty, Write
 */
 _nodiscard xdump::capture::Result capture_profile(xdump::host::IHost& host, const xdump::platform::IFamily& family,

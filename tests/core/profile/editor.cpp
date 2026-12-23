@@ -66,6 +66,31 @@ TEST(SaveModule, BrokenResultTakenBack) {
     EXPECT_EQ(tests::tools::read(machine.profile() / "modules" / "tools" / "module.toml"), before);
 }
 
+TEST(SaveModule, DesktopWrittenThenTakenOut) {
+    const tests::tools::Machine machine;
+    machine.listing({"tools"});
+    machine.module("tools", "title = \"Tools\"\n");
+    xdump::profile::Module module = module_of(machine, "tools");
+
+    module.theme.colorScheme = "prefer-dark";
+    module.settings = {{"org.example", "count", "3"}, {"", "/org/example/on", "true"}};
+    module.shortcuts = {{"Terminal", "<Super>t", "term"}};
+    xdump::profile::save_module(machine.profile(), module);
+    const xdump::profile::Module read = module_of(machine, "tools");
+
+    EXPECT_EQ(read.theme.colorScheme, "prefer-dark");
+    ASSERT_EQ(read.settings.size(), 2u);
+    EXPECT_EQ(read.settings[1].key, "/org/example/on");
+    ASSERT_EQ(read.shortcuts.size(), 1u);
+    EXPECT_EQ(read.shortcuts[0].binding, "<Super>t");
+
+    module.theme = {};
+    module.settings.clear();
+    module.shortcuts.clear();
+    xdump::profile::save_module(machine.profile(), module);
+    EXPECT_EQ(tests::tools::read(machine.profile() / "modules" / "tools" / "module.toml").find("shortcuts"), std::string::npos);
+}
+
 /* ------------------------------- CreateModule, RemoveModule -------------------------------- */
 
 TEST(CreateModule, ListedAndEmpty) {

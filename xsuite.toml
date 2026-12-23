@@ -1,0 +1,13 @@
+# What the xsuite hub knows of this application
+name = "xdump"
+summary = "Rebuilds a Linux setup from one editable profile"
+repo = "https://github.com/TsukiNi22/xdump"
+docs = "https://tsukini22.github.io/xdump/docs/"
+changelog = "CHANGELOG.md"
+
+[packages]
+linux = { universe = "xdump" }
+
+[status]
+version = "xdump --version"
+process = "xdump"

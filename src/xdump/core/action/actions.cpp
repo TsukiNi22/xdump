@@ -18,8 +18,10 @@ File Description:
 \**************************************************************/
 #define _Attribute
 #include <utils/utils.hpp>
+#include "xdump/core/action/Shortcuts.hpp"
 #include "xdump/core/action/Packages.hpp"
 #include "xdump/core/action/Services.hpp"
+#include "xdump/core/action/Desktop.hpp"
 #include "xdump/core/action/IAction.hpp"
 #include "xdump/core/action/Flatpak.hpp"
 #include "xdump/core/action/Script.hpp"
@@ -34,6 +36,8 @@ std::vector<std::unique_ptr<xdump::action::IAction>> xdump::action::make_actions
     actions.push_back(std::make_unique<xdump::action::Flatpak>());
     actions.push_back(std::make_unique<xdump::action::Files>());
     actions.push_back(std::make_unique<xdump::action::Services>());
+    actions.push_back(std::make_unique<xdump::action::Desktop>());
+    actions.push_back(std::make_unique<xdump::action::Shortcuts>());
     actions.push_back(std::make_unique<xdump::action::Script>());
     return actions;
 }

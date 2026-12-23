@@ -27,6 +27,7 @@ File Description:
     #include <utility>                      // std::pair
     #include <string>                       // std::string
     #include <vector>                       // std::vector
+    #include <map>                          // std::map
     #include <set>                          // std::set
 
 namespace tests::tools { // namespace start
@@ -45,12 +46,41 @@ class FakeHost: public xdump::host::IHost {
             return text;
         };
 
+        // gsettings and dconf: the key is "schema key", or the dconf path
+        inline void write_settings_(const std::vector<std::string>& command)
+        {
+            if (command[0] == "dconf") {
+                if (command[1] == "write") this->settings[command[2]] = command[3];
+                else (void)this->settings.erase(command[2]);
+            } else if (command[1] == "set")
+                this->settings[command[2] + " " + command[3]] = command[4];
+            else if (command[1] == "reset")
+                (void)this->settings.erase(command[2] + " " + command[3]);
+            else if (command[1] == "reset-recursively")
+                (void)std::erase_if(this->settings, [&command](const std::pair<const std::string, std::string>& setting) {
+                    return setting.first.starts_with(command[2] + " ");
+                });
+        };
+
+        // An unknown key fails, except in a shortcut: its schema gives empty strings
+        _nodiscard inline x::app::CommandResult read_settings_(const std::vector<std::string>& command) const
+        {
+            const bool dconf = command[0] == "dconf";
+            const auto it = this->settings.find(dconf ? command[2] : command[2] + " " + command[3]);
+
+            if (it != this->settings.end()) return {0, it->second + "\n", false, false};
+            if (dconf) return {0, "", false, false};
+            if (command[2].find("custom-keybinding:") != std::string::npos) return {0, "''\n", false, false};
+            return {1, "", false, false};
+        };
+
         // dnf, flatpak and systemctl: their effect on the sets
         inline void apply_(const std::vector<std::string>& command)
         {
             if (command.size() < 2) return;
             const std::string& program = command[0];
-            if (program == "dnf" && command.size() > 3) {
+            if (program == "gsettings" || program == "dconf") this->write_settings_(command);
+            else if (program == "dnf" && command.size() > 3) {
                 for (std::size_t i = 3; i < command.size(); ++i) {
                     if (command[1] == "install") (void)this->installed.insert(command[i]);
                     else (void)this->installed.erase(command[i]);
@@ -72,6 +102,7 @@ class FakeHost: public xdump::host::IHost {
         std::set<std::string> enabled;  // units
         std::set<std::string> userInstalled; // packages asked for, for the capture
         std::set<std::string> userUnits;     // units the user enabled, for the capture
+        std::map<std::string, std::string> settings; // of the desktop, values as gsettings prints them
         std::vector<std::string> ran;   // commands that change something, "root: " in front of the root ones
         std::vector<std::string> queried; // commands asked without changing anything
         std::vector<std::pair<std::string, x::app::CommandResult>> answers; // of query: the first whose text the command holds
@@ -88,6 +119,7 @@ class FakeHost: public xdump::host::IHost {
             this->queried.push_back(text);
             for (const auto &[part, answer]: this->answers)
                 if (text.find(part) != std::string::npos) return answer;
+            if (command[0] == "gsettings" || command[0] == "dconf") return this->read_settings_(command);
             if (text.find("--userinstalled") != std::string::npos) {
                 for (const std::string& name: this->userInstalled)
                     result.output += name + "\n";
