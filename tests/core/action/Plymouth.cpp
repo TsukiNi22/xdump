@@ -84,3 +84,21 @@ TEST(Plymouth, SkippedWhenNotInstalled) {
     EXPECT_TRUE(plan.steps.empty());
     EXPECT_EQ(plan.notices.size(), 1u);
 }
+
+TEST(Plymouth, AFailedRebuildIsPartlyAndRunAgain) {
+    tests::tools::Machine machine;
+    prepare(machine, "bgrt");
+    machine.host.failing = Tool;
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+    EXPECT_FALSE(workspace.run(workspace.engine().apply({"splash"}), "test-host", {}).ok());
+
+    // The theme was set, the initramfs was not rebuilt
+    machine.host.answers = {{Tool, {0, "spinner\n", false, false}}};
+    machine.host.failing.clear();
+    workspace.engine().refresh();
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Partly);
+    EXPECT_TRUE(workspace.run(workspace.engine().apply({"splash"}), "test-host", {}).ok());
+    workspace.engine().refresh();
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Set);
+}

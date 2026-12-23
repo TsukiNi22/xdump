@@ -93,3 +93,55 @@ TEST(Desktop, RevertPutsThePreviousValuesBack) {
     EXPECT_FALSE(machine.host.settings.contains("/org/example/name"));
     EXPECT_TRUE(workspace.engine().journal().modules().empty());
 }
+
+// Two modules giving the color scheme another value, both applied
+static void two_schemes(tests::tools::Machine& machine)
+{
+    machine.module("dark", "[theme]\ncolor-scheme = \"prefer-dark\"\n");
+    machine.module("light", "[theme]\ncolor-scheme = \"prefer-light\"\n");
+    machine.listing({"dark", "light"});
+    machine.host.settings[Scheme] = "'default'";
+}
+
+static void revert(xdump::workspace::Workspace& workspace, const std::string& module)
+{
+    workspace.engine().refresh();
+    (void)workspace.run(workspace.engine().revert({module}), "", {});
+}
+
+TEST(Desktop, TwoValuesOfOneKeyAreShownInThePlan) {
+    tests::tools::Machine machine;
+    two_schemes(machine);
+    xdump::workspace::Workspace workspace = machine.workspace();
+
+    const xdump::plan::Plan plan = workspace.engine().apply({});
+
+    ASSERT_EQ(plan.notices.size(), 1u);
+    EXPECT_NE(plan.notices[0].find("is also set by dark to another value"), std::string::npos);
+}
+
+TEST(Desktop, TheFirstValueComesBackWhenTheLastIsRevertedFirst) {
+    tests::tools::Machine machine;
+    two_schemes(machine);
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+    (void)workspace.run(workspace.engine().apply({}), "", {});
+
+    revert(workspace, "light");
+    EXPECT_EQ(machine.host.settings[Scheme], "'prefer-dark'");
+    revert(workspace, "dark");
+    EXPECT_EQ(machine.host.settings[Scheme], "'default'");
+}
+
+TEST(Desktop, TheFirstValueComesBackWhenTheFirstIsRevertedFirst) {
+    tests::tools::Machine machine;
+    two_schemes(machine);
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+    (void)workspace.run(workspace.engine().apply({}), "", {});
+
+    revert(workspace, "dark");
+    EXPECT_EQ(machine.host.settings[Scheme], "'prefer-light'");
+    revert(workspace, "light");
+    EXPECT_EQ(machine.host.settings[Scheme], "'default'");
+}

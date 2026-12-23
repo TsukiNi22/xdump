@@ -95,3 +95,17 @@ TEST(Script, RevertWithoutScriptSaysWhatStays) {
     ASSERT_EQ(plan.steps.size(), 1u);
     EXPECT_EQ(plan.steps[0].operation, xdump::plan::Operation::Forget);
 }
+
+TEST(Script, AFailedScriptIsPartlyAndRunAgain) {
+    tests::tools::Machine machine;
+    script_module(machine, {"apply.sh", "revert.sh"});
+    machine.host.failing = "apply.sh";
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+
+    EXPECT_FALSE(workspace.run(workspace.engine().apply({}), "", {}).ok());
+
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Partly);
+    EXPECT_EQ(workspace.engine().apply({}).steps.size(), 1u);
+    EXPECT_EQ(workspace.engine().revert({}).steps.size(), 1u);
+}

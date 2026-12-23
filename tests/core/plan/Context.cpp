@@ -66,6 +66,8 @@ TEST(Context, TargetsAndTheirRights) {
         .trusted = false,
         .keptPackages = {},
         .keptFlatpaks = {},
+        .reverting = {},
+        .reverted = {},
     };
 
     EXPECT_EQ(xdump::plan::target_path(context, "~/.zshrc"), machine.home() / ".zshrc");

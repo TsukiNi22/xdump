@@ -69,3 +69,20 @@ TEST(Udev, NothingWithoutARule) {
     for (const xdump::plan::Step& step: workspace.engine().apply({}).steps)
         EXPECT_NE(step.command, Reload);
 }
+
+TEST(Udev, AFailedReloadIsRunAgain) {
+    tests::tools::Machine machine;
+    prepare(machine);
+    machine.host.failing = "udevadm";
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+    EXPECT_FALSE(workspace.run(workspace.engine().apply({"usb"}), "test-host", {}).ok());
+    workspace.engine().refresh();
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Partly);
+
+    machine.host.failing.clear();
+    const xdump::plan::Plan again = workspace.engine().apply({"usb"});
+
+    ASSERT_EQ(again.steps.size(), 1u);
+    EXPECT_EQ(again.steps[0].command, Reload);
+}

@@ -92,3 +92,23 @@ TEST(Shortcuts, NoCustomShortcutsHere) {
     EXPECT_TRUE(plan.steps.empty());
     EXPECT_EQ(plan.notices.size(), 1u);
 }
+
+TEST(Shortcuts, AFailedShortcutIsNotListed) {
+    tests::tools::Machine machine;
+    machine.module("one", "[[shortcuts]]\nname = \"Files\"\nbinding = \"<Super>e\"\ncommand = \"files\"\n");
+    machine.module("two", "[[shortcuts]]\nname = \"My Terminal\"\nbinding = \"<Super>Return\"\ncommand = \"term\"\n");
+    machine.listing({"one", "two"});
+    machine.host.settings[List] = "['/mine/']";
+    machine.host.failing = "command 'files'";
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+
+    EXPECT_FALSE(workspace.run(workspace.engine().apply({}), "", {}).ok());
+    EXPECT_EQ(xdump::platform::list_items(machine.host.settings[List]),
+        (std::vector<std::string>{"/mine/", xdump::action::shortcut_path("My Terminal")}));
+
+    machine.host.failing.clear();
+    workspace.engine().refresh();
+    EXPECT_TRUE(workspace.run(workspace.engine().apply({}), "", {}).ok());
+    EXPECT_EQ(xdump::platform::list_items(machine.host.settings[List]).size(), 3u);
+}

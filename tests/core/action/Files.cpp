@@ -154,3 +154,39 @@ TEST(Files, SystemFilesAreWrittenAsRootAfterABackup) {
         (machine.profile() / "files/motd").string(), (machine.root() / "etc/motd").string()}));
     EXPECT_TRUE(plan.steps[2].root); // a system file is copied even when a link is asked
 }
+
+// Two modules writing ~/.zshrc, which was there before
+static void two_files(const tests::tools::Machine& machine)
+{
+    tests::tools::write(machine.profile() / "files" / "a", "a\n");
+    tests::tools::write(machine.profile() / "files" / "b", "b\n");
+    tests::tools::write(machine.home() / ".zshrc", "old\n");
+    machine.module("one", "[[files]]\nsource = \"files/a\"\ntarget = \"~/.zshrc\"\n");
+    machine.module("two", "[[files]]\nsource = \"files/b\"\ntarget = \"~/.zshrc\"\n");
+    machine.listing({"one", "two"});
+}
+
+TEST(Files, TheOriginalOfASharedFileComesBack) {
+    tests::tools::Machine machine;
+    two_files(machine);
+    xdump::workspace::Workspace workspace = machine.workspace();
+    approve_and_apply(workspace);
+    EXPECT_EQ(tests::tools::read(machine.home() / ".zshrc"), "b\n");
+
+    (void)workspace.run(workspace.engine().revert({"one"}), "", {});
+    EXPECT_EQ(tests::tools::read(machine.home() / ".zshrc"), "b\n");
+    (void)workspace.run(workspace.engine().revert({"two"}), "", {});
+    EXPECT_EQ(tests::tools::read(machine.home() / ".zshrc"), "old\n");
+}
+
+TEST(Files, TheFileOfTheModuleStayingComesBack) {
+    tests::tools::Machine machine;
+    two_files(machine);
+    xdump::workspace::Workspace workspace = machine.workspace();
+    approve_and_apply(workspace);
+
+    (void)workspace.run(workspace.engine().revert({"two"}), "", {});
+    EXPECT_EQ(tests::tools::read(machine.home() / ".zshrc"), "a\n");
+    (void)workspace.run(workspace.engine().revert({"one"}), "", {});
+    EXPECT_EQ(tests::tools::read(machine.home() / ".zshrc"), "old\n");
+}

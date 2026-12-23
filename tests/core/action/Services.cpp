@@ -73,3 +73,18 @@ TEST(Services, RevertDisables) {
     EXPECT_TRUE(machine.host.enabled.empty());
     EXPECT_TRUE(workspace.engine().journal().modules().empty());
 }
+
+TEST(Services, AFailedEnableIsPartlyAndRunAgain) {
+    tests::tools::Machine machine;
+    machine.module("web", "[[services]]\nname = \"web.service\"\n");
+    machine.listing({"web"});
+    machine.host.failing = "enable";
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+
+    EXPECT_FALSE(workspace.run(workspace.engine().apply({}), "", {}).ok());
+    workspace.engine().refresh();
+
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Partly);
+    EXPECT_EQ(workspace.engine().apply({}).steps.size(), 1u);
+}

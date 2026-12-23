@@ -19,6 +19,7 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xdump/core/action/Script.hpp"
+#include "xdump/core/action/claims.hpp"
 #include <algorithm>
 #include <optional>
 
@@ -67,14 +68,28 @@ void xdump::action::Script::check(const xdump::plan::Context& context, const xdu
 
 void xdump::action::Script::plan(const xdump::plan::Context& context, const xdump::profile::Module& module, xdump::plan::Plan& plan) const
 {
-    if (!module.applyScript || answer(context, module) == Answer::Set) return;
+    if (!module.applyScript) return;
+
+    const std::vector<x::app::Value> mine = xdump::action::own_claims(context, module.name, this->kind(),
+        [](const x::app::Value&) {return true;});
+    // A run which failed is run again, whatever status.sh says
+    const bool unfinished = std::any_of(mine.begin(), mine.end(), [](const x::app::Value& record) {
+        return record.value("unfinished", false);
+    });
+
+    if (answer(context, module) == Answer::Set && !unfinished) return;
 
     xdump::plan::Step step;
     step.module = module.name;
     step.title = "run apply.sh";
     step.command = xdump::action::script_command(context, module, "apply.sh");
     step.root = module.rootScript;
-    step.record = {{"kind", "script"}};
+    // Recorded before it runs: a script failing halfway has to be reverted too
+    if (mine.empty()) {
+        step.record = {{"kind", "script"}, {"unfinished", true}};
+        step.recordedFirst = true;
+    }
+    step.completes = {{"kind", "script"}};
     if (!module.revertScript) step.note = "no revert.sh: what this script does stays";
     plan.steps.push_back(std::move(step));
 }
@@ -98,6 +113,7 @@ void xdump::action::Script::revert(const xdump::plan::Context& context, const xd
     step.title = "run revert.sh";
     step.command = xdump::action::script_command(context, module, "revert.sh");
     step.root = module.rootScript;
+    step.completes = {{"kind", "script"}};
     step.consumes = index;
     plan.steps.push_back(std::move(step));
 }

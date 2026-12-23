@@ -109,17 +109,33 @@ xdump::plan::Report xdump::plan::Runner::run(const xdump::plan::Plan& plan, cons
     xdump::plan::check_gate(plan, gate);
     if (!plan.steps.empty()) x::app::make_private_folder(this->_state);
 
-    for (const xdump::plan::Step& step: plan.steps) {
-        if (report.refused || broken.contains(step.module)) {++report.skipped; continue;}
-        if (line) line("== " + step.module + ": " + step.title);
+    for (const xdump::plan::Step& planned: plan.steps) {
+        if (report.refused || broken.contains(planned.module)) {++report.skipped; continue;}
+        if (line) line("== " + planned.module + ": " + planned.title);
+
+        xdump::plan::Step step = planned;
+        if (step.prepare && !step.prepare(step, this->_journal, this->_host)) {
+            report.errors.push_back(step.module + ": " + step.title + ": what it changes is not there anymore");
+            ++report.failed;
+            (void)broken.insert(step.module);
+            continue;
+        }
+
+        // Written before the step runs: stopped or failed half way, the journal still says what is left to do
+        const bool first = step.recordedFirst && !step.record.is_null();
+        if (!step.completes.is_null()) this->_journal.mark(step.module, step.completes, true);
+        if (first) this->_journal.append(step.module, step.record);
 
         if (!this->execute_(step, line, report)) {
+            // Refused: nothing ran
+            if (first && report.refused) this->_journal.remove(step.module, this->_journal.records(step.module).size() - 1);
             ++report.failed;
             (void)broken.insert(step.module);
             continue;
         }
         ++report.done;
-        if (!step.record.is_null()) this->_journal.append(step.module, step.record);
+        if (!first && !step.record.is_null()) this->_journal.append(step.module, step.record);
+        if (!step.completes.is_null()) this->_journal.mark(step.module, step.completes, false);
         if (step.consumes.has_value()) this->_journal.remove(step.module, *step.consumes);
     }
     return report;

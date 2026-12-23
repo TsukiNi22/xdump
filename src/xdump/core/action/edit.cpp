@@ -66,9 +66,10 @@ std::optional<std::string> xdump::action::planned_text(const xdump::plan::Plan& 
 }
 
 xdump::plan::Step& xdump::action::rewrite_file(const xdump::plan::Context& context, const std::string& module,
-    const std::filesystem::path& file, const std::string& text, xdump::plan::Plan& plan)
+    const std::filesystem::path& file, const xdump::action::Edit& edit, xdump::plan::Plan& plan)
 {
     const std::string before = xdump::action::planned_text(plan, file).value_or("");
+    const std::string text = edit(before);
     const bool root = xdump::plan::needs_root_path(context, file);
 
     xdump::action::backup_steps(module, file, xdump::action::backup_path(context, module, file, root), root, plan);
@@ -82,6 +83,12 @@ xdump::plan::Step& xdump::action::rewrite_file(const xdump::plan::Context& conte
     step.staged = text;
     step.command = {"install", "-m", "0644", "--", step.source.string(), file.string()};
     step.detail = xdump::safety::line_diff(before, text);
+    step.prepare = [file, edit](xdump::plan::Step& written, const xdump::plan::Journal&, xdump::host::IHost&) {
+        const std::optional<std::string> current = xdump::action::planned_text({}, file);
+        if (!current.has_value()) return false;
+        written.staged = edit(*current);
+        return true;
+    };
     plan.steps.push_back(std::move(step));
     return plan.steps.back();
 }

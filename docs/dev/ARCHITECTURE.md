@@ -27,3 +27,12 @@ xdump/
 | `term` | TUI, live output of a module |
 | `ui`, `design/` | Qt theme and texts |
 | `app`, `suite` | settings, logs, packaging |
+
+## Records and shared targets
+
+| Rule | Where |
+| ---- | ----- |
+| Every module records what it needs, even when another one already did it | `core/action/claims` |
+| The value from before xdump is the one of the first record; a revert with owners left applied only undoes what it wrote over them | `core/action/claims` |
+| A step which edits a shared file or list reads it again when it runs | `Step::prepare` |
+| A record is `unfinished` until the step which completes it succeeds: the module is partly set | `Step::recordedFirst`, `Step::completes`, `Journal::unfinished` |

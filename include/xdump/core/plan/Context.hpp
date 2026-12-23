@@ -32,6 +32,7 @@ File Description:
     #include <optional>                     // std::optional
     #include <string>                       // std::string
     #include <map>                          // std::map
+    #include <set>                          // std::set
 
 namespace xdump::plan { // namespace start
 //----------------------------------------------------------------//
@@ -74,6 +75,8 @@ struct Context {
     bool trusted = false;                   // the profile is approved: its scripts may run to tell its state
     Owners keptPackages;                    // packages a revert leaves to a module staying applied
     Owners keptFlatpaks;                    // same for the flatpaks
+    std::set<std::string> reverting;        // modules this revert undoes
+    std::set<std::string> reverted;         // the ones of them already undone by its earlier steps
 };
 
 //----------------------------------------------------------------//

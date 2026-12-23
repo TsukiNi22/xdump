@@ -60,14 +60,19 @@ TEST(Packages, PlansTheMissingOnesTheRepositoriesKnow) {
     EXPECT_EQ(plan.notices[1], "base: not found in the repositories, skipped: ghost");
 }
 
-TEST(Packages, TwoModulesAskOnce) {
+TEST(Packages, EveryModuleThatListsOneOwnsIt) {
     tests::tools::Machine machine;
     machine.module("one", "packages = [\"git\"]\n");
     machine.module("two", "packages = [\"git\"]\n");
     machine.listing({"one", "two"});
     xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
 
-    EXPECT_EQ(workspace.engine().apply({}).steps.size(), 1u);
+    EXPECT_EQ(workspace.engine().apply({}).steps.size(), 2u);
+    (void)workspace.run(workspace.engine().apply({}), "", {});
+
+    EXPECT_EQ(workspace.engine().journal().records("one").size(), 1u);
+    EXPECT_EQ(workspace.engine().journal().records("two").size(), 1u);
 }
 
 TEST(Packages, RevertRemovesOnlyWhatItInstalled) {
@@ -101,10 +106,9 @@ TEST(Packages, RevertKeepsWhatAnotherModuleNeeds) {
 
     const xdump::plan::Plan plan = workspace.engine().revert({"one"});
 
-    ASSERT_EQ(plan.steps.size(), 2u);
-    EXPECT_EQ(plan.steps[0].module, "two");
+    ASSERT_EQ(plan.steps.size(), 1u);
+    EXPECT_EQ(plan.steps[0].module, "one");
     EXPECT_EQ(plan.steps[0].operation, xdump::plan::Operation::Forget);
-    EXPECT_EQ(plan.steps[1].operation, xdump::plan::Operation::Forget);
     ASSERT_EQ(plan.notices.size(), 1u);
     EXPECT_EQ(plan.notices[0], "one: kept, another applied module needs: git");
 
@@ -128,4 +132,21 @@ TEST(Packages, RevertOfPackagesAlreadyRemoved) {
 
     ASSERT_EQ(plan.steps.size(), 1u);
     EXPECT_EQ(plan.steps[0].operation, xdump::plan::Operation::Forget);
+}
+
+TEST(Packages, ASharedPackageLeavesWithItsLastOwner) {
+    tests::tools::Machine machine;
+    machine.module("one", "packages = [\"git\"]\n");
+    machine.module("two", "packages = [\"git\"]\n");
+    machine.listing({"one", "two"});
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+    (void)workspace.run(workspace.engine().apply({}), "", {});
+
+    (void)workspace.run(workspace.engine().revert({"two"}), "", {});
+    EXPECT_TRUE(machine.host.installed.contains("git"));
+
+    (void)workspace.run(workspace.engine().revert({"one"}), "", {});
+    EXPECT_TRUE(machine.host.installed.empty());
+    EXPECT_TRUE(workspace.engine().journal().modules().empty());
 }

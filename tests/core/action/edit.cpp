@@ -78,14 +78,17 @@ TEST(Edit, RewriteBacksUpThenWrites) {
         .trusted = false,
         .keptPackages = {},
         .keptFlatpaks = {},
+        .reverting = {},
+        .reverted = {},
     };
+    const xdump::action::Edit replaced = [](const std::string&) {return std::string("new\n");};
     xdump::plan::Plan system;
     xdump::plan::Plan user;
 
     tests::tools::write(machine.root() / "etc/a", "old\n");
     tests::tools::write(machine.home() / "a", "old\n");
-    const xdump::plan::Step& written = xdump::action::rewrite_file(context, "m", machine.root() / "etc/a", "new\n", system);
-    (void)xdump::action::rewrite_file(context, "m", machine.home() / "a", "new\n", user);
+    const xdump::plan::Step& written = xdump::action::rewrite_file(context, "m", machine.root() / "etc/a", replaced, system);
+    (void)xdump::action::rewrite_file(context, "m", machine.home() / "a", replaced, user);
 
     ASSERT_EQ(system.steps.size(), 3u);
     EXPECT_TRUE(written.root);

@@ -100,6 +100,8 @@ xdump::plan::Context xdump::plan::Engine::context_(const bool trusted)
         .trusted = trusted,
         .keptPackages = {},
         .keptFlatpaks = {},
+        .reverting = {},
+        .reverted = {},
     };
 }
 
@@ -111,6 +113,8 @@ xdump::plan::State xdump::plan::Engine::state_(const xdump::plan::Context& conte
     for (const std::unique_ptr<xdump::action::IAction>& action: this->_actions)
         action->check(context, module, tally);
 
+    // A step failed half way: applied again or reverted, never told set
+    if (this->_journal.unfinished(module.name)) return xdump::plan::State::Partly;
     if (tally.total == 0) return xdump::plan::State::Unknown;
     if (tally.set == 0) return tally.unknown ? xdump::plan::State::Unknown : xdump::plan::State::Absent;
     if (tally.set == tally.total && !tally.unknown) return xdump::plan::State::Set;
@@ -177,7 +181,11 @@ xdump::plan::Plan xdump::plan::Engine::apply(const std::vector<std::string>& nam
         const std::size_t before = plan.steps.size();
         for (const std::unique_ptr<xdump::action::IAction>& action: this->_actions)
             action->plan(context, *module, plan);
-        if (plan.steps.size() > before) plan.risks.insert(risks.begin(), risks.end());
+        // Only writing the journal is no risk
+        const bool changes = std::any_of(plan.steps.begin() + static_cast<std::ptrdiff_t>(before), plan.steps.end(), [](const xdump::plan::Step& step) {
+            return step.operation != xdump::plan::Operation::Forget;
+        });
+        if (changes) plan.risks.insert(risks.begin(), risks.end());
     }
     return plan;
 }
@@ -201,6 +209,7 @@ xdump::plan::Plan xdump::plan::Engine::revert(const std::vector<std::string>& na
     for (auto it = this->_profile.modules().rbegin(); it != this->_profile.modules().rend(); ++it)
         if (listed(selected, it->name)) order.push_back(it->name);
 
+    context.reverting.insert(order.begin(), order.end());
     // What the modules staying applied still need
     for (const xdump::profile::Module& module: this->_profile.modules()) {
         if (listed(selected, module.name) || !listed(applied, module.name)) continue;
@@ -232,6 +241,7 @@ xdump::plan::Plan xdump::plan::Engine::revert(const std::vector<std::string>& na
             if (it == this->_actions.end()) plan.notices.push_back(name + ": unknown record in the journal: " + kind);
             else (*it)->revert(context, module, records[i], i, plan);
         }
+        (void)context.reverted.insert(name);
     }
     return plan;
 }

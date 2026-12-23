@@ -20,6 +20,7 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xdump/core/action/BootOrder.hpp"
+#include "xdump/core/action/claims.hpp"
 #include <algorithm>
 #include <optional>
 #include <utility>
@@ -137,6 +138,9 @@ void xdump::action::BootOrder::check(const xdump::plan::Context& context, const 
     else if (wanted_order(*firmware, module.bootOrder, nullptr) == firmware->order) ++tally.set;
 }
 
+// Every record of the order: there is one boot order
+static const xdump::action::Matches AnyOrder = [](const x::app::Value&) {return true;};
+
 void xdump::action::BootOrder::plan(const xdump::plan::Context& context, const xdump::profile::Module& module, xdump::plan::Plan& plan) const
 {
     if (module.bootOrder.empty()) return;
@@ -150,14 +154,34 @@ void xdump::action::BootOrder::plan(const xdump::plan::Context& context, const x
 
     std::vector<std::string> missing;
     const std::vector<std::string> order = wanted_order(*firmware, module.bootOrder, &missing);
+    const std::string written = joined(order);
 
     for (const std::string& label: missing)
         plan.notices.push_back(module.name + ": no boot entry named " + label);
-    if (order == firmware->order) return;
+
+    const std::vector<x::app::Value> mine = xdump::action::own_claims(context, module.name, this->kind(), AnyOrder);
+    const std::vector<xdump::action::Claim> others = xdump::action::other_claims(context, plan, module.name, this->kind(), AnyOrder);
+    xdump::action::note_conflict(others, module.name, "the boot order", [&](const x::app::Value& other) {
+        return other.value("written", "") != written;
+    }, plan);
+
+    // The order before xdump is kept once, by whoever set it first
+    const x::app::Value* first = xdump::action::first_claim(mine, others);
+    x::app::Value record = {{"kind", "boot-order"}, {"previous", first ? first->value("previous", "") : joined(firmware->order)},
+        {"written", written}};
+    // An earlier step of the plan may set another order: this one is then set after it
+    const std::string pending = xdump::action::planned_argument(plan, {"efibootmgr", "-q", "-o", ""}).value_or(written);
+
+    if (order == firmware->order && pending == written) {
+        if (mine.empty() && !others.empty())
+            xdump::action::hand_over(module.name, record, "the boot order", plan);
+        return;
+    }
 
     xdump::plan::Step step = order_step(module.name, order);
 
-    step.record = {{"kind", "boot-order"}, {"previous", joined(firmware->order)}, {"written", joined(order)}};
+    if (std::none_of(mine.begin(), mine.end(), [&](const x::app::Value& old) {return old.value("written", "") == written;}))
+        step.record = std::move(record);
     plan.steps.push_back(std::move(step));
     plan.risks.insert(xdump::safety::Risk::Boot);
 }
@@ -172,13 +196,28 @@ void xdump::action::BootOrder::revert(const xdump::plan::Context& context, const
         return;
     }
 
+    const std::vector<xdump::action::Claim> owners =
+        xdump::action::remaining(context, xdump::action::other_claims(context, {}, module.name, this->kind(), AnyOrder));
+    std::string wanted = record.value("previous", "");
+
+    if (!owners.empty()) {
+        // Another module keeps an order: its own comes back where this one set over it
+        const xdump::action::Claim* staying = xdump::action::staying_claim(context, owners);
+        const std::string written = record.value("written", "");
+        wanted = staying ? staying->record.value("written", "") : "";
+        if (wanted.empty() || wanted == written || joined(firmware->order) != written) {
+            xdump::action::forget_record(module, "boot order left to " + (staying ? staying : &owners.back())->module, index, plan);
+            return;
+        }
+    }
+
     std::vector<std::string> present;
     std::vector<std::string> order;
 
     for (const BootEntry& entry: firmware->entries)
         present.push_back(entry.id);
     // Entries gone since the apply are left out, the new ones kept at the end
-    for (const std::string& id: split_ids(record.value("previous", "")))
+    for (const std::string& id: split_ids(wanted))
         if (listed(present, id)) order.push_back(id);
     for (const std::string& id: firmware->order)
         if (!listed(order, id)) order.push_back(id);

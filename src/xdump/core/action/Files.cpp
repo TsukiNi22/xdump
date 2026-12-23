@@ -18,6 +18,7 @@ File Description:
 \**************************************************************/
 #define _Attribute
 #include <utils/utils.hpp>
+#include "xdump/core/action/claims.hpp"
 #include "xdump/core/action/Files.hpp"
 #include "xdump/core/action/edit.hpp"
 #include "xdump/core/safety/diff.hpp"
@@ -124,35 +125,122 @@ static xdump::plan::Step write_step(const std::string& module, const xdump::acti
     return step;
 }
 
+// A record of the file at `target`
+static xdump::action::Matches holding(const std::string& target)
+{
+    return [target](const x::app::Value& record) {return record.value("target", "") == target;};
+}
+
+// An earlier step of the plan writes there
+static bool written_earlier(const xdump::plan::Plan& plan, const std::filesystem::path& target)
+{
+    return std::any_of(plan.steps.begin(), plan.steps.end(), [&](const xdump::plan::Step& step) {
+        if (step.operation == xdump::plan::Operation::Copy || step.operation == xdump::plan::Operation::Link)
+            return step.target == target;
+        return step.command.size() > 1 && step.command.front() == "install" && step.command.back() == target.string();
+    });
+}
+
+// The record takes what was there before xdump from whoever wrote first by the time the step runs: an earlier one of
+// the plan may have failed, then it is what this module saw
+static void keep_original(xdump::plan::Step& step, const bool existed, const std::string& backup)
+{
+    step.prepare = [existed, backup](xdump::plan::Step& written, const xdump::plan::Journal& journal, xdump::host::IHost&) {
+        if (!written.record.is_object()) return true;
+
+        const std::string target = written.record.value("target", "");
+
+        written.record["existed"] = existed;
+        written.record["backup"] = backup;
+        for (const std::string& module: journal.modules()) {
+            for (const x::app::Value& record: journal.records(module)) {
+                if (record.value("kind", "") != "file" || record.value("target", "") != target) continue;
+                written.record["existed"] = record.value("existed", false);
+                written.record["backup"] = record.value("backup", "");
+                return true;
+            }
+        }
+        return true;
+    };
+}
+
 void xdump::action::Files::plan(const xdump::plan::Context& context, const xdump::profile::Module& module, xdump::plan::Plan& plan) const
 {
     std::vector<std::string> missing;
 
     for (const xdump::action::Placement& placement: xdump::action::placements(context, module, &missing)) {
+        const std::string target = placement.target.string();
         const std::string before = xdump::action::file_mark(placement.target);
         const std::string after = wanted_mark(placement);
+        const bool earlier = written_earlier(plan, placement.target);
 
-        if (before == after) continue;
         if (before == "folder") {
             plan.notices.push_back(module.name + ": " + placement.declared + " is a folder, never replaced: skipped");
             continue;
         }
 
+        const std::vector<x::app::Value> mine = xdump::action::own_claims(context, module.name, this->kind(), holding(target));
+        const std::vector<xdump::action::Claim> others =
+            xdump::action::other_claims(context, plan, module.name, this->kind(), holding(target));
+        xdump::action::note_conflict(others, module.name, placement.declared, [&](const x::app::Value& other) {
+            return other.value("written", "") != after;
+        }, plan);
+
         const bool existed = !before.empty();
         const std::filesystem::path backup = xdump::action::backup_path(context, module.name, placement.target, placement.root);
+        const x::app::Value* first = xdump::action::first_claim(mine, others);
+        x::app::Value record = {
+            {"kind", "file"}, {"target", target}, {"existed", first ? first->value("existed", false) : existed},
+            {"backup", first ? first->value("backup", "") : existed ? backup.string() : ""}, {"root", placement.root},
+            {"written", after}, {"source", placement.source.string()}, {"link", placement.link},
+        };
+
+        if (before == after && !earlier) {
+            if (mine.empty() && !others.empty())
+                xdump::action::hand_over(module.name, record, placement.declared, plan);
+            continue;
+        }
         if (existed) xdump::action::backup_steps(module.name, placement.target, backup, placement.root, plan);
 
         xdump::plan::Step step = write_step(module.name, placement);
         if (!before.starts_with("link:")) step.detail = xdump::safety::line_diff(content(placement.target), content(placement.source));
-        step.record = {
-            {"kind", "file"}, {"target", placement.target.string()}, {"existed", existed},
-            {"backup", existed ? backup.string() : ""}, {"root", placement.root}, {"written", after},
-        };
+        if (std::none_of(mine.begin(), mine.end(), [&](const x::app::Value& old) {return old.value("written", "") == after;}))
+            step.record = std::move(record);
+        keep_original(step, existed, existed ? backup.string() : "");
         if (const std::optional<xdump::safety::Risk> risk = xdump::safety::path_risk(placement.declared)) plan.risks.insert(*risk);
         plan.steps.push_back(std::move(step));
     }
     for (const std::string& source: missing)
         plan.notices.push_back(module.name + ": file missing from the profile: " + source);
+}
+
+// Another module keeps the file: where this one wrote over it, the file of a module staying applied comes back
+static void leave_file(const xdump::plan::Context& context, const xdump::profile::Module& module, const x::app::Value& record,
+    const std::vector<xdump::action::Claim>& owners, const std::size_t index, xdump::plan::Plan& plan)
+{
+    const std::filesystem::path target = record.value("target", "");
+    const std::string written = record.value("written", "");
+    const xdump::action::Claim* staying = xdump::action::staying_claim(context, owners);
+    const x::app::Value theirs = staying ? staying->record : x::app::Value::object();
+    const xdump::action::Placement placement = {theirs.value("source", ""), target, target.string(),
+        theirs.value("link", false), record.value("root", false)};
+
+    if (!staying || xdump::action::file_mark(target) != written || theirs.value("written", "") == written) {
+        xdump::action::forget_record(module, target.string() + " is left to " + (staying ? staying : &owners.back())->module,
+            index, plan);
+        return;
+    }
+    if (placement.source.empty() || wanted_mark(placement) != theirs.value("written", "")) {
+        plan.notices.push_back(module.name + ": the file of " + staying->module + " changed in the profile, " + target.string() +
+            " is left as it is, apply " + staying->module + " again");
+        xdump::action::forget_record(module, target.string() + " left as it is", index, plan);
+        return;
+    }
+
+    xdump::plan::Step step = write_step(module.name, placement);
+    step.title = "put back " + target.string() + " of " + staying->module;
+    step.consumes = index;
+    plan.steps.push_back(std::move(step));
 }
 
 void xdump::action::Files::revert(const xdump::plan::Context& context, const xdump::profile::Module& module, const x::app::Value& record,
@@ -164,7 +252,20 @@ void xdump::action::Files::revert(const xdump::plan::Context& context, const xdu
     const bool root = record.value("root", false);
     const std::string now = xdump::action::file_mark(target);
 
-    if (target.empty() || now == "folder" || (!existed && now.empty())) {
+    if (target.empty() || now == "folder") {
+        xdump::action::forget_record(module, target.string() + " left as it is", index, plan);
+        return;
+    }
+
+    const std::vector<xdump::action::Claim> claims =
+        xdump::action::other_claims(context, {}, module.name, this->kind(), holding(target.string()));
+    const std::vector<xdump::action::Claim> owners = xdump::action::remaining(context, claims);
+
+    if (!owners.empty()) {
+        leave_file(context, module, record, owners, index, plan);
+        return;
+    }
+    if (!existed && now.empty()) {
         xdump::action::forget_record(module, target.string() + " left as it is", index, plan);
         return;
     }
@@ -172,8 +273,14 @@ void xdump::action::Files::revert(const xdump::plan::Context& context, const xdu
         plan.notices.push_back(module.name + ": backup lost, " + target.string() + " can't be restored: " + backup.string());
         return;
     }
+
+    // Written by xdump, for this module or for another one of the same file
+    const std::vector<x::app::Value> mine = xdump::action::own_claims(context, module.name, this->kind(), holding(target.string()));
+    const bool ours = std::any_of(mine.begin(), mine.end(), [&](const x::app::Value& old) {return old.value("written", "") == now;})
+        || std::any_of(claims.begin(), claims.end(), [&](const xdump::action::Claim& claim) {return claim.record.value("written", "") == now;});
+
     // Changed since the apply: kept aside before being replaced
-    if (!now.empty() && now != record.value("written", "")) {
+    if (!now.empty() && !ours) {
         const std::filesystem::path aside = xdump::action::backup_path(context, module.name, target, root);
         xdump::action::backup_steps(module.name, target, aside, root, plan);
         plan.notices.push_back(module.name + ": " + target.string() + " changed since the apply, kept in " + aside.string());

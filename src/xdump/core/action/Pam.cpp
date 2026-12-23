@@ -19,6 +19,7 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
+#include "xdump/core/action/claims.hpp"
 #include "xdump/core/action/edit.hpp"
 #include "xdump/core/action/Pam.hpp"
 #include <system_error>
@@ -84,6 +85,58 @@ void xdump::action::Pam::check(const xdump::plan::Context& context, const xdump:
     }
 }
 
+// A record of lines of the service
+static xdump::action::Matches holding(const std::string& service)
+{
+    return [service](const x::app::Value& record) {return record.value("service", "") == service;};
+}
+
+// The record lists the line, whatever its blanks
+static bool lists(const x::app::Value& record, const std::string& line)
+{
+    return holds(record.value("lines", std::vector<std::string>{}), line);
+}
+
+// The missing lines, before the first rule
+static std::string with_lines(const std::string& text, const std::vector<std::string>& added)
+{
+    std::vector<std::string> lines = xdump::action::text_lines(text);
+    std::size_t position = first_rule(lines);
+
+    for (const std::string& line: added)
+        if (!holds(lines, line)) (void)lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(position++), line);
+    return xdump::action::joined_lines(lines);
+}
+
+// One line of each, the first found
+static std::string without_lines(const std::string& text, const std::vector<std::string>& removed)
+{
+    std::vector<std::string> lines = xdump::action::text_lines(text);
+
+    for (const std::string& line: removed) {
+        const std::vector<std::string> expected = words(line);
+        const auto it = std::find_if(lines.begin(), lines.end(), [&](const std::string& other) {return words(other) == expected;});
+        if (it != lines.end()) (void)lines.erase(it);
+    }
+    return xdump::action::joined_lines(lines);
+}
+
+// Another module giving the same PAM module other arguments for the service
+static void note_rules(const std::vector<xdump::action::Claim>& others, const std::string& module,
+    const xdump::profile::PamEntry& entry, xdump::plan::Plan& plan)
+{
+    const std::string line = xdump::action::pam_line(entry);
+
+    xdump::action::note_conflict(others, module, "the " + entry.module + " rule of " + entry.service,
+        [&](const x::app::Value& other) {
+            for (const std::string& theirs: other.value("lines", std::vector<std::string>{})) {
+                const std::vector<std::string> list = words(theirs);
+                if (std::find(list.begin(), list.end(), entry.module) != list.end() && list != words(line)) return true;
+            }
+            return false;
+        }, plan);
+}
+
 void xdump::action::Pam::plan(const xdump::plan::Context& context, const xdump::profile::Module& module, xdump::plan::Plan& plan) const
 {
     std::vector<std::string> services;
@@ -94,7 +147,7 @@ void xdump::action::Pam::plan(const xdump::plan::Context& context, const xdump::
     // One write per service, with every line it misses
     for (const std::string& service: services) {
         const std::filesystem::path file = service_file(context, service);
-        const std::optional<std::string> text = xdump::action::planned_text(plan, file);
+        const std::optional<std::string> text = xdump::action::planned_text({}, file);
         std::error_code error;
 
         if (std::filesystem::is_symlink(file, error)) {
@@ -106,21 +159,42 @@ void xdump::action::Pam::plan(const xdump::plan::Context& context, const xdump::
             continue;
         }
 
-        std::vector<std::string> lines = xdump::action::text_lines(*text);
-        std::vector<std::string> added;
-        std::size_t position = first_rule(lines);
+        const std::vector<std::string> disk = xdump::action::text_lines(*text);
+        const std::vector<x::app::Value> mine = xdump::action::own_claims(context, module.name, this->kind(), holding(service));
+        const std::vector<xdump::action::Claim> others =
+            xdump::action::other_claims(context, plan, module.name, this->kind(), holding(service));
+        std::vector<std::string> added;    // missing from the file
+        std::vector<std::string> recorded; // the ones the module has no record of
+        std::vector<std::string> shared;   // there, written by another module
 
         for (const xdump::profile::PamEntry& entry: module.pam) {
+            if (entry.service != service) continue;
+
             const std::string line = xdump::action::pam_line(entry);
-            if (entry.service != service || holds(lines, line)) continue;
-            (void)lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(position++), line);
+            const bool own = std::any_of(mine.begin(), mine.end(), [&](const x::app::Value& record) {return lists(record, line);});
+
+            note_rules(others, module.name, entry, plan);
+            if (holds(disk, line)) {
+                const bool claimed = std::any_of(others.begin(), others.end(), [&](const xdump::action::Claim& claim) {
+                    return lists(claim.record, line);
+                });
+                if (!own && claimed && !holds(shared, line)) shared.push_back(line);
+                continue;
+            }
+            if (holds(added, line)) continue;
             added.push_back(line);
+            if (!own) recorded.push_back(line);
         }
+        if (!shared.empty())
+            xdump::action::hand_over(module.name, {{"kind", "pam"}, {"service", service}, {"lines", shared}},
+                "the rules of " + service, plan);
         if (added.empty()) continue;
 
-        xdump::plan::Step& step = xdump::action::rewrite_file(context, module.name, file, xdump::action::joined_lines(lines), plan);
+        xdump::plan::Step& step = xdump::action::rewrite_file(context, module.name, file, [added](const std::string& current) {
+            return with_lines(current, added);
+        }, plan);
 
-        step.record = {{"kind", "pam"}, {"service", service}, {"lines", added}};
+        if (!recorded.empty()) step.record = {{"kind", "pam"}, {"service", service}, {"lines", recorded}};
         step.note = "keep a root shell open until a login with the new rule was tried";
         plan.risks.insert(xdump::safety::Risk::Login);
     }
@@ -129,7 +203,8 @@ void xdump::action::Pam::plan(const xdump::plan::Context& context, const xdump::
 void xdump::action::Pam::revert(const xdump::plan::Context& context, const xdump::profile::Module& module, const x::app::Value& record,
     const std::size_t index, xdump::plan::Plan& plan) const
 {
-    const std::filesystem::path file = service_file(context, record.value("service", ""));
+    const std::string service = record.value("service", "");
+    const std::filesystem::path file = service_file(context, service);
     const std::optional<std::string> text = xdump::action::planned_text(plan, file);
 
     if (!text.has_value()) {
@@ -137,20 +212,25 @@ void xdump::action::Pam::revert(const xdump::plan::Context& context, const xdump
         return;
     }
 
-    std::vector<std::string> lines = xdump::action::text_lines(*text);
-    const std::size_t before = lines.size();
+    const std::vector<xdump::action::Claim> owners =
+        xdump::action::remaining(context, xdump::action::other_claims(context, {}, module.name, this->kind(), holding(service)));
+    const std::vector<std::string> lines = xdump::action::text_lines(*text);
+    std::vector<std::string> removed;
 
     for (const std::string& added: record.value("lines", std::vector<std::string>{})) {
-        const std::vector<std::string> expected = words(added);
-        const auto it = std::find_if(lines.begin(), lines.end(), [&](const std::string& line) {return words(line) == expected;});
-        if (it != lines.end()) (void)lines.erase(it);
+        const bool kept = std::any_of(owners.begin(), owners.end(), [&](const xdump::action::Claim& claim) {
+            return lists(claim.record, added);
+        });
+        if (!kept && holds(lines, added)) removed.push_back(added);
     }
-    if (lines.size() == before) {
-        xdump::action::forget_record(module, "the lines of " + file.string() + " are already gone", index, plan);
+    if (removed.empty()) {
+        xdump::action::forget_record(module, "no line of " + file.string() + " to take out", index, plan);
         return;
     }
 
-    xdump::plan::Step& step = xdump::action::rewrite_file(context, module.name, file, xdump::action::joined_lines(lines), plan);
+    xdump::plan::Step& step = xdump::action::rewrite_file(context, module.name, file, [removed](const std::string& current) {
+        return without_lines(current, removed);
+    }, plan);
 
     step.consumes = index;
     plan.risks.insert(xdump::safety::Risk::Login);

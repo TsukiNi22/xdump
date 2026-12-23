@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
+### Fixed
+- A package, flatpak or service listed by several modules is recorded for each, and a revert removes it only with its last applied owner
+- A shortcut which failed to be made is not added to the list of shortcuts
+- A setting, file, boot variable or PAM line written by several modules keeps the value from before the first one, whatever the order of the reverts, and the plan tells the conflict
+- A system file is written from what is on disk when the step runs, never from the pending edit of a step which failed
+- A module whose boot menu, initramfs, udev reload, unit or script failed is partly set: applying or reverting it again finishes the work
+
 ## [1.1.0]
 
 ### Added

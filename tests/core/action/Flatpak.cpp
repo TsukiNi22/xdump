@@ -82,7 +82,8 @@ TEST(Flatpak, RevertLeavesWhatAnotherModuleNeeds) {
 
     (void)workspace.run(workspace.engine().revert({"one"}), "", {});
 
-    ASSERT_EQ(apply.steps.size(), 3u);
+    ASSERT_EQ(apply.steps.size(), 5u);
+    EXPECT_EQ(apply.steps[3].command[apply.steps[3].command.size() - 3], "--or-update");
     EXPECT_TRUE(machine.host.flatpaks.contains("org.example.One"));
     (void)workspace.run(workspace.engine().revert({}), "", {});
     EXPECT_TRUE(machine.host.flatpaks.empty());

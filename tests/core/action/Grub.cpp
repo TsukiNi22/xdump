@@ -114,3 +114,78 @@ TEST(Grub, SkippedWithoutItsFile) {
     EXPECT_TRUE(plan.steps.empty());
     EXPECT_EQ(plan.notices.size(), 1u);
 }
+
+// Two boot modules of one computer
+static void two_modules(tests::tools::Machine& machine, const std::string& alpha, const std::string& beta)
+{
+    tests::tools::write(machine.root() / "etc/default/grub", Original);
+    machine.module("alpha", "[grub]\n" + alpha);
+    machine.module("beta", "[grub]\n" + beta);
+    machine.listing({"alpha", "beta"});
+}
+
+TEST(Grub, AFailedWriteIsNotCarriedToTheNextModule) {
+    tests::tools::Machine machine;
+    two_modules(machine, "GRUB_TIMEOUT = 2\n", "GRUB_THEME = \"/theme\"\n");
+    machine.host.failing = "/alpha/2-grub"; // the write of the first one, after its backup
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+
+    EXPECT_FALSE(workspace.run(workspace.engine().apply({"alpha", "beta"}), "test-host", {}).ok());
+
+    EXPECT_EQ(defaults(machine), Original + "GRUB_THEME=\"/theme\"\n");
+    EXPECT_TRUE(workspace.engine().journal().records("alpha").empty());
+}
+
+TEST(Grub, TwoValuesOfAVariableRevertToTheFirstOne) {
+    tests::tools::Machine machine;
+    two_modules(machine, "GRUB_TIMEOUT = 2\n", "GRUB_TIMEOUT = 7\n");
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+    (void)workspace.run(workspace.engine().apply({"alpha", "beta"}), "test-host", {});
+    EXPECT_EQ(defaults(machine), "GRUB_TIMEOUT=\"7\"\n# comment\n");
+
+    (void)workspace.run(workspace.engine().revert({"beta"}), "test-host", {});
+    EXPECT_EQ(defaults(machine), "GRUB_TIMEOUT=\"2\"\n# comment\n");
+    (void)workspace.run(workspace.engine().revert({"alpha"}), "test-host", {});
+    EXPECT_EQ(defaults(machine), Original);
+}
+
+TEST(Grub, AFailedRegenerationIsPartlyAndCanBeRedone) {
+    tests::tools::Machine machine;
+    prepare(machine);
+    machine.host.failing = "grub2-mkconfig";
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+
+    EXPECT_FALSE(workspace.run(workspace.engine().apply({"boot"}), "test-host", {}).ok());
+    workspace.engine().refresh();
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Partly);
+
+    machine.host.failing.clear();
+    const xdump::plan::Plan again = workspace.engine().apply({"boot"});
+    ASSERT_EQ(again.steps.size(), 1u);
+    EXPECT_EQ(again.steps[0].title, "regenerate the boot menu");
+    EXPECT_TRUE(workspace.run(again, "test-host", {}).ok());
+    workspace.engine().refresh();
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Set);
+}
+
+TEST(Grub, AFailedRegenerationCanBeReverted) {
+    tests::tools::Machine machine;
+    prepare(machine);
+    machine.host.failing = "grub2-mkconfig";
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+    (void)workspace.run(workspace.engine().apply({"boot"}), "test-host", {});
+
+    // The menu fails again: the record stays, the module is not told reverted
+    EXPECT_FALSE(workspace.run(workspace.engine().revert({"boot"}), "test-host", {}).ok());
+    workspace.engine().refresh();
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Partly);
+
+    machine.host.failing.clear();
+    EXPECT_TRUE(workspace.run(workspace.engine().revert({"boot"}), "test-host", {}).ok());
+    EXPECT_EQ(defaults(machine), Original);
+    EXPECT_TRUE(workspace.engine().journal().modules().empty());
+}

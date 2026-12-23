@@ -86,6 +86,7 @@ set(SRC_CORE
     src/xdump/core/action/Shortcuts.cpp
     src/xdump/core/action/Services.cpp
     src/xdump/core/action/actions.cpp
+    src/xdump/core/action/claims.cpp
     src/xdump/core/action/Flatpak.cpp
     src/xdump/core/action/Desktop.cpp
     src/xdump/core/action/Script.cpp

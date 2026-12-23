@@ -24,12 +24,17 @@ File Description:
     #include <utils/utils.hpp>           // _nodiscard
     #include "../safety/risk.hpp"        // xdump::safety::Risk
     #include <x/app/settings/access.hpp> // x::app::Value
+    #include <functional>                // std::function
     #include <filesystem>                // std::filesystem::path
     #include <optional>                  // std::optional
     #include <cstddef>                   // std::size_t
     #include <string>                    // std::string
     #include <vector>                    // std::vector
     #include <set>                       // std::set
+
+namespace xdump::host { // namespace start
+class IHost;
+} // namespace end
 
 namespace xdump::plan { // namespace start
 //----------------------------------------------------------------//
@@ -46,6 +51,8 @@ enum class Operation {
 //----------------------------------------------------------------//
 /* STRUCT */
 
+class Journal;
+
 struct Step {
     std::string module;
     std::string title; // shown to the user
@@ -57,8 +64,12 @@ struct Step {
     bool root = false;
     std::string note;   // what a revert won't undo
     std::string detail; // difference of a file
-    x::app::Value record;                  // added to the journal once done, null: nothing
-    std::optional<std::size_t> consumes;   // record of the journal removed once done (revert)
+    x::app::Value record;                // added to the journal once done, null: nothing
+    bool recordedFirst = false;          // the record is added before the step: a failure may leave it half done
+    x::app::Value completes;             // the records of the module like this one are unfinished until the step succeeds
+    std::optional<std::size_t> consumes; // record of the journal removed once done (revert)
+    // Called just before the step, to make what it writes from what is really there. false: what it changes is gone
+    std::function<bool(xdump::plan::Step&, const xdump::plan::Journal&, xdump::host::IHost&)> prepare;
 };
 
 struct Plan {

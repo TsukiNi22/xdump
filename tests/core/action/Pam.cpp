@@ -100,3 +100,21 @@ TEST(Pam, NeverEditsALinkNorCreatesAService) {
     ASSERT_EQ(linked.notices.size(), 1u);
     EXPECT_NE(linked.notices[0].find("is a link"), std::string::npos);
 }
+
+TEST(Pam, ALineOfTwoModulesStaysUntilBothAreReverted) {
+    tests::tools::Machine machine;
+    const std::string toml = "[[pam]]\nservice = \"sudo\"\nmodule = \"pam_u2f.so\"\narguments = [\"cue\"]\n";
+    machine.module("one", toml);
+    machine.module("two", toml);
+    machine.listing({"one", "two"});
+    tests::tools::write(service(machine), Original);
+    xdump::workspace::Workspace workspace = machine.workspace();
+    workspace.engine().approve();
+    (void)workspace.run(workspace.engine().apply({"one", "two"}), "test-host", {});
+    EXPECT_EQ(tests::tools::read(service(machine)), Added);
+
+    (void)workspace.run(workspace.engine().revert({"one"}), "test-host", {});
+    EXPECT_EQ(tests::tools::read(service(machine)), Added);
+    (void)workspace.run(workspace.engine().revert({"two"}), "test-host", {});
+    EXPECT_EQ(tests::tools::read(service(machine)), Original);
+}

@@ -21,6 +21,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xdump/core/plan/Journal.hpp"
 #include <x/app/paths/files.hpp>
+#include <algorithm>
 #include <string>
 
 void xdump::plan::Journal::load(void)
@@ -55,6 +56,33 @@ void xdump::plan::Journal::remove(std::string_view module, const std::size_t ind
     (void)this->_modules.at(key).erase(index);
     if (this->_modules.at(key).empty()) (void)this->_modules.erase(key);
     this->save_();
+}
+
+void xdump::plan::Journal::mark(std::string_view module, const x::app::Value& like, const bool unfinished)
+{
+    const std::string key(module);
+    bool changed = false;
+
+    if (!this->_modules.contains(key) || !like.is_object()) return;
+    for (x::app::Value& record: this->_modules.at(key)) {
+        bool same = record.is_object();
+        for (auto it = like.begin(); same && it != like.end(); ++it)
+            same = record.contains(it.key()) && record.at(it.key()) == it.value();
+        if (!same || record.value("unfinished", false) == unfinished) continue;
+        if (unfinished) record["unfinished"] = true;
+        else (void)record.erase("unfinished");
+        changed = true;
+    }
+    if (changed) this->save_();
+}
+
+bool xdump::plan::Journal::unfinished(std::string_view module) const
+{
+    const x::app::Value list = this->records(module);
+
+    return std::any_of(list.begin(), list.end(), [](const x::app::Value& record) {
+        return record.is_object() && record.value("unfinished", false);
+    });
 }
 
 x::app::Value xdump::plan::Journal::records(std::string_view module) const

@@ -48,6 +48,9 @@ class Journal {
         void load(void); // no file: empty. Throws Parser: a broken journal is never overwritten
         void append(std::string_view module, const x::app::Value& record); // throws Write
         void remove(std::string_view module, const std::size_t index);     // throws Write
+        // The records of the module holding every field of `like` become unfinished, or finished. throws Write
+        void mark(std::string_view module, const x::app::Value& like, const bool unfinished);
+        _nodiscard bool unfinished(std::string_view module) const;         // a step left one of them half done
         _nodiscard x::app::Value records(std::string_view module) const;    // a list, maybe empty
         _nodiscard std::vector<std::string> modules(void) const;           // the ones with records
 
