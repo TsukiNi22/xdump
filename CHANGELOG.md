@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
+## [0.2.0]
+
+### Added
+- `export` and `import`: a profile as one file, secrets and links left out, checked before anything is written
+- `capture`: a new profile from the packages, flatpaks, user services and known dotfiles of a machine
+- Secret filters: keys, tokens, passwords, `.env`, browser and password manager data
+
 ## [0.1.0]
 
 ### Added

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 set(TARGET xdump)
 set(CMAKE_CXX_COMPILER clang++)
-project(${TARGET} VERSION 0.1.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.2.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -63,9 +63,11 @@ set(SRC_CORE
 
     ## Core (sub-part: safety)
     src/xdump/core/safety/validate.cpp
+    src/xdump/core/safety/secrets.cpp
     src/xdump/core/safety/Trust.cpp
     src/xdump/core/safety/diff.cpp
     src/xdump/core/safety/risk.cpp
+    src/xdump/core/safety/walk.cpp
 
     ## Core (sub-part: action)
     src/xdump/core/action/Packages.cpp
@@ -86,6 +88,12 @@ set(SRC_CORE
     src/xdump/core/workspace/Workspace.cpp
     src/xdump/core/workspace/Settings.cpp
 
+    ## Core (sub-part: sync)
+    src/xdump/core/sync/bundle.cpp
+
+    ## Core (sub-part: capture)
+    src/xdump/core/capture/capture.cpp
+
     ## Platform
     src/xdump/platform/linux/fedora/Fedora.cpp
     src/xdump/platform/linux/debian/Debian.cpp
@@ -99,6 +107,7 @@ set(SRC_CORE
 set(SRC_UI
     ## Ui (sub-part: cli)
     src/xdump/ui/cli/commands.cpp
+    src/xdump/ui/cli/transfer.cpp
     src/xdump/ui/cli/Request.cpp
 
     ## Ui (sub-part: tty)

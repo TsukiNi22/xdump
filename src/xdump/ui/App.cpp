@@ -20,6 +20,7 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
+#include "xdump/ui/cli/transfer.hpp"
 #include "xdump/ui/tty/session.hpp"
 #include "xdump/ui/App.hpp"
 #include <x/term/tui/terminal/capabilities.hpp>
@@ -100,6 +101,15 @@ int xdump::ui::App::command_(const xdump::workspace::Settings& settings, xdump::
     return xdump::tty::run_session(workspace, *terminal, x::term::detect_capabilities("XDUMP_TTY"), io);
 }
 
+int xdump::ui::App::transfer_(const xdump::workspace::Settings& settings, xdump::cli::Io& io)
+{
+    const std::string& command = this->_request.command;
+
+    if (command == "export") return xdump::cli::export_profile(this->profile_(settings), this->_request, io);
+    if (command == "import") return xdump::cli::import_profile(this->_request, io);
+    return xdump::cli::capture_machine(this->_host, xdump::workspace::this_system(), this->_request, io);
+}
+
 void xdump::ui::App::run(void)
 {
     xdump::cli::Io io{std::cin, std::cout, std::cerr, x::term::is_terminal()};
@@ -122,5 +132,6 @@ void xdump::ui::App::run(void)
     settings.load();
     if (this->_request.common.doctor) this->_code = this->doctor_(settings, io);
     else if (command == "profile") this->chooseProfile_(settings, io);
+    else if (command == "export" || command == "import" || command == "capture") this->_code = this->transfer_(settings, io);
     else this->_code = this->command_(settings, io);
 }

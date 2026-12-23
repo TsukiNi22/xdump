@@ -5,6 +5,7 @@ Rebuilds your Linux setup: packages, dotfiles and services, from one editable pr
 ## Features
 - **Profile:** TOML for the basics, bash for the rest
 - **Safe:** plan before anything, backup and revert, approval of imported profiles
+- **Portable:** export to one file, capture a machine into a profile, secrets left out
 - **Everywhere:** fedora, debian and arch like systems
 - **Terminal:** commands and a menu
 
@@ -26,6 +27,9 @@ make
 | `xdump apply [module...]` | Sets the modules |
 | `xdump revert [module...]` | Undoes what xdump changed |
 | `xdump profile [folder]` | Shows or chooses the profile |
+| `xdump capture <folder> [path...]` | A new profile from this machine, plus the paths given |
+| `xdump export <file>` | Writes the profile as one file |
+| `xdump import <file> <folder>` | Unpacks such a file into an empty folder |
 
 The profile comes from `--profile`, then `XDUMP_PROFILE`, then the chosen one, then the current folder.
 
@@ -42,6 +46,9 @@ my-setup/
 ```
 
 See [profiles/example](profiles/example).
+
+> [!IMPORTANT]
+> The secret filters are a safety net, not a proof: read a captured profile before sharing it.
 
 ## Unit tests
 ```bash

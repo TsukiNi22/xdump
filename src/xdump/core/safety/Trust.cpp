@@ -20,29 +20,21 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xdump/core/safety/Trust.hpp"
+#include "xdump/core/safety/walk.hpp"
 #include <x/app/settings/Document.hpp>
 #include <x/security/crypto/bytes.hpp>
 #include <x/security/crypto/hash.hpp>
 #include <system_error>
-#include <algorithm>
 #include <utility>
-#include <vector>
 
 std::string xdump::safety::profile_digest(const std::filesystem::path& folder)
 {
-    std::vector<std::filesystem::path> files;
     std::error_code error;
-
-    for (std::filesystem::recursive_directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
-        if (it->path().filename() == ".git") {it.disable_recursion_pending(); continue;}
-        if (it->is_symlink() || it->is_regular_file()) files.push_back(it->path());
-    }
-    if (error) throw utils::exception::ErrorException(utils::exception::InternalCode::Read, folder.string() + ": " + error.message());
-    std::sort(files.begin(), files.end());
-
     std::string listing;
-    for (const std::filesystem::path& file: files) {
-        listing += file.lexically_relative(folder).generic_string();
+
+    for (const std::filesystem::path& relative: xdump::safety::folder_files(folder)) {
+        const std::filesystem::path file = folder / relative;
+        listing += relative.generic_string();
         listing += '\0';
         // A link counts for what it points at: the target read at apply time is its own file or outside
         if (std::filesystem::is_symlink(file)) listing += "link:" + std::filesystem::read_symlink(file, error).generic_string();

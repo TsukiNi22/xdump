@@ -28,13 +28,16 @@ File Description:
 static constexpr std::array<std::string_view, 3> VALUE_FLAGS = {"--profile", "--confirm", "--completion"};
 
 // <name, what it does>
-static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> COMMANDS = {{
+static constexpr std::array<std::pair<std::string_view, std::string_view>, 9> COMMANDS = {{
     {"status", "state of every module"},
     {"plan", "what apply would do (plan [module...])"},
     {"apply", "set the modules (apply [module...])"},
     {"revert", "undo what xdump changed (revert [module...])"},
     {"trust", "show the scripts and root actions of the profile, and approve them"},
     {"profile", "show or choose the profile (profile [folder])"},
+    {"export", "write the profile as one file (export <file>)"},
+    {"import", "unpack such a file (import <file> <folder>)"},
+    {"capture", "a new profile from this machine (capture <folder> [path...])"},
 }};
 
 std::string xdump::cli::Request::value(const std::string& flag) const

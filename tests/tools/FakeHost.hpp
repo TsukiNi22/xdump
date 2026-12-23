@@ -69,6 +69,8 @@ class FakeHost: public xdump::host::IHost {
         std::set<std::string> unknown;  // packages the repositories don't have
         std::set<std::string> flatpaks;
         std::set<std::string> enabled;  // units
+        std::set<std::string> userInstalled; // packages asked for, for the capture
+        std::set<std::string> userUnits;     // units the user enabled, for the capture
         std::vector<std::string> ran;   // commands that change something, "root: " in front of the root ones
         std::string failing;            // a command holding this text fails
         int statusCode = 1;             // of status.sh
@@ -80,7 +82,13 @@ class FakeHost: public xdump::host::IHost {
             x::app::CommandResult result{0, "", false, false};
             const std::string text = this->joined_(command);
 
-            if (command[0] == "rpm") {
+            if (text.find("--userinstalled") != std::string::npos) {
+                for (const std::string& name: this->userInstalled)
+                    result.output += name + "\n";
+            } else if (text.find("list-unit-files") != std::string::npos) {
+                for (const std::string& name: this->userUnits)
+                    result.output += name + " enabled enabled\n";
+            } else if (command[0] == "rpm") {
                 for (const std::string& name: this->installed)
                     result.output += name + "\n";
             } else if (command[0] == "dnf") {

@@ -11,9 +11,11 @@ set(SRC
 
     # Core (sub-part: safety)
     core/safety/validate.cpp
+    core/safety/secrets.cpp
     core/safety/Trust.cpp
     core/safety/diff.cpp
     core/safety/risk.cpp
+    core/safety/walk.cpp
 
     # Core (sub-part: action)
     core/action/Packages.cpp
@@ -33,6 +35,12 @@ set(SRC
     core/workspace/Workspace.cpp
     core/workspace/Settings.cpp
 
+    ## Core (sub-part: sync)
+    core/sync/bundle.cpp
+
+    ## Core (sub-part: capture)
+    core/capture/capture.cpp
+
     # Platform
     platform/family.cpp
 
@@ -41,6 +49,7 @@ set(SRC
 
     # Ui (sub-part: cli)
     ui/cli/commands.cpp
+    ui/cli/transfer.cpp
     ui/cli/Request.cpp
 
     # Ui (sub-part: tty)
