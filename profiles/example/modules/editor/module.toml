@@ -1,0 +1,11 @@
+title = "Vim"
+description = "Vim with a plain configuration."
+category = "Dotfiles"
+packages = ["vim"]
+
+[names.vim]
+fedora = "vim-enhanced"
+
+[[files]]
+source = "files/vim/vimrc"
+target = "~/.vimrc"

@@ -1,0 +1,9 @@
+title = "Zsh"
+description = "Zsh with a small configuration: history, completion and a short prompt."
+category = "Dotfiles"
+needs = ["base"]
+packages = ["zsh"]
+
+[[files]]
+source = "files/zsh/zshrc"
+target = "~/.zshrc"

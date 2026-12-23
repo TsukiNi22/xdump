@@ -1,0 +1,9 @@
+title = "Base tools"
+description = "Compiler, search and archive tools used by the other modules."
+category = "Packages"
+packages = ["git", "curl", "gcc", "make", "ripgrep", "fd", "jq", "htop", "unzip"]
+
+# Names that differ between families; an empty one: the family has none
+[names.fd]
+fedora = "fd-find"
+debian = "fd-find"

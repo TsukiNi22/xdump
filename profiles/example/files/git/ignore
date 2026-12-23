@@ -1,0 +1,9 @@
+# Editors and systems
+*~
+*.swp
+.DS_Store
+.idea/
+.vscode/
+
+# Local secrets
+.env

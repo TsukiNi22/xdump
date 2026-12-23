@@ -1,0 +1,8 @@
+title = "Git ignore"
+description = "Files ignored in every repository. Your name and e-mail are not touched."
+category = "Dotfiles"
+needs = ["base"]
+
+[[files]]
+source = "files/git/ignore"
+target = "~/.config/git/ignore"

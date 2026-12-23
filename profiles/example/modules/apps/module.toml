@@ -1,0 +1,8 @@
+title = "Desktop applications"
+description = "A few applications from Flathub."
+category = "Packages"
+optional = true
+packages = ["flatpak"]
+
+[flatpak]
+apps = ["org.videolan.VLC", "org.inkscape.Inkscape"]

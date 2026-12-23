@@ -1,0 +1,133 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author TsukiNi
+
+File Name:
+##  @file FakeHost.hpp
+
+File Description:
+##  A fedora computer in memory: what is installed, enabled, and every command asked
+\**************************************************************/
+#ifndef XDUMP_FAKEHOST_H
+    #define XDUMP_FAKEHOST_H
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+    #define _Attribute
+    #include <utils/utils.hpp>              // _nodiscard
+    #include "xdump/core/host/IHost.hpp"    // xdump::host::IHost
+    #include <algorithm>                    // std::find
+    #include <string>                       // std::string
+    #include <vector>                       // std::vector
+    #include <set>                          // std::set
+
+namespace tests::tools { // namespace start
+//----------------------------------------------------------------//
+/* CLASS */
+
+class FakeHost: public xdump::host::IHost {
+    private:
+        // ------------ Function ---------- //
+        _nodiscard inline static std::string joined_(const std::vector<std::string>& command)
+        {
+            std::string text;
+
+            for (const std::string& word: command)
+                text += (text.empty() ? "" : " ") + word;
+            return text;
+        };
+
+        // dnf, flatpak and systemctl: their effect on the sets
+        inline void apply_(const std::vector<std::string>& command)
+        {
+            if (command.size() < 2) return;
+            const std::string& program = command[0];
+            if (program == "dnf" && command.size() > 3) {
+                for (std::size_t i = 3; i < command.size(); ++i) {
+                    if (command[1] == "install") (void)this->installed.insert(command[i]);
+                    else (void)this->installed.erase(command[i]);
+                }
+            } else if (program == "flatpak" && command[1] == "install")
+                (void)this->flatpaks.insert(command.back());
+            else if (program == "flatpak" && command[1] == "uninstall")
+                (void)this->flatpaks.erase(command.back());
+            else if (program == "systemctl") {
+                if (std::find(command.begin(), command.end(), "enable") != command.end()) (void)this->enabled.insert(command.back());
+                if (std::find(command.begin(), command.end(), "disable") != command.end()) (void)this->enabled.erase(command.back());
+            }
+        };
+
+    public:
+        std::set<std::string> installed;
+        std::set<std::string> unknown;  // packages the repositories don't have
+        std::set<std::string> flatpaks;
+        std::set<std::string> enabled;  // units
+        std::vector<std::string> ran;   // commands that change something, "root: " in front of the root ones
+        std::string failing;            // a command holding this text fails
+        int statusCode = 1;             // of status.sh
+        bool refuse = false;            // the password of root is not given
+
+        // ------------ Function ---------- //
+        _nodiscard inline x::app::CommandResult query(const std::vector<std::string>& command) override
+        {
+            x::app::CommandResult result{0, "", false, false};
+            const std::string text = this->joined_(command);
+
+            if (command[0] == "rpm") {
+                for (const std::string& name: this->installed)
+                    result.output += name + "\n";
+            } else if (command[0] == "dnf") {
+                for (std::size_t i = 5; i < command.size(); ++i)
+                    if (!this->unknown.contains(command[i])) result.output += command[i] + "\n";
+            } else if (command[0] == "flatpak") {
+                for (const std::string& name: this->flatpaks)
+                    result.output += name + "\n";
+            } else if (command[0] == "systemctl") {
+                const bool on = this->enabled.contains(command.back());
+                result = {on ? 0 : 1, on ? "enabled\n" : "disabled\n", false, false};
+            } else if (text.ends_with("status.sh"))
+                result.code = this->statusCode;
+            return result;
+        };
+
+        _nodiscard inline x::app::CommandResult run(const std::vector<std::string>& command, const x::app::OutputLine& line) override
+        {
+            const std::string text = this->joined_(command);
+
+            this->ran.push_back(text);
+            if (line) line("ran");
+            if (!this->failing.empty() && text.find(this->failing) != std::string::npos) return {1, "", false, false};
+            this->apply_(command);
+            return {0, "", false, false};
+        };
+
+        _nodiscard inline x::app::PrivilegedResult elevate(const std::vector<std::string>& command, const x::app::OutputLine& line) override
+        {
+            const std::string text = this->joined_(command);
+
+            if (this->refuse) return {-1, true, ""};
+            this->ran.push_back("root: " + text);
+            if (line) line("ran as root");
+            if (!this->failing.empty() && text.find(this->failing) != std::string::npos) return {1, false, ""};
+            this->apply_(command);
+            return {0, false, ""};
+        };
+
+        // A command ran holding the text
+        _nodiscard inline bool asked(const std::string& text) const
+        {
+            for (const std::string& command: this->ran)
+                if (command.find(text) != std::string::npos) return true;
+            return false;
+        };
+};
+
+} // namespace end
+#endif /* XDUMP_FAKEHOST_H */

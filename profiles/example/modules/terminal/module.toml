@@ -1,0 +1,12 @@
+title = "Terminal"
+description = "tmux and fastfetch with their configuration."
+category = "Dotfiles"
+packages = ["tmux", "fastfetch"]
+
+[[files]]
+source = "files/tmux/tmux.conf"
+target = "~/.tmux.conf"
+
+[[files]]
+source = "files/fastfetch/config.jsonc"
+target = "~/.config/fastfetch/config.jsonc"

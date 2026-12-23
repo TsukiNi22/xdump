@@ -1,3 +1,8 @@
+## Binaries
+/xdump
+/xdump-gui
+/unit_tests
+
 ## Compilation
 *.o
 *.a

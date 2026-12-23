@@ -1,0 +1,6 @@
+# Example profile of xdump: copy the folder, then edit it to make your own
+name = "example"
+description = "Development tools, a shell, a terminal and a few dotfiles"
+
+# Applied in this order, `needs` of a module first
+modules = ["base", "shell", "git", "terminal", "editor", "containers", "apps"]

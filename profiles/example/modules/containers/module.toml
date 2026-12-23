@@ -1,0 +1,9 @@
+title = "Podman"
+description = "Rootless containers, with the socket of the user."
+category = "Services"
+optional = true
+packages = ["podman"]
+
+[[services]]
+name = "podman.socket"
+scope = "user"

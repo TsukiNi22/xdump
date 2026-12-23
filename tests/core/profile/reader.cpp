@@ -1,0 +1,124 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author TsukiNi
+
+File Name:
+##  @file reader.cpp
+
+File Description:
+##  Unit tests of the reading of module.toml
+\**************************************************************/
+#define _Exception
+#define _Attribute
+#include <utils/utils.hpp>
+#include "xdump/core/profile/reader.hpp"
+#include "tools/Machine.hpp"
+#include "tools/thrown.hpp"
+#include <gtest/gtest.h>
+#include <string>
+#include <vector>
+
+/* ------------------------------- values -------------------------------- */
+
+TEST(Reader, ReadsValuesAndGivesTheFallback) {
+    const x::app::Value table = {{"name", "x"}, {"on", true}, {"list", {"a", "b"}}};
+
+    EXPECT_EQ(xdump::profile::read_string(table, "name", "f"), "x");
+    EXPECT_EQ(xdump::profile::read_string(table, "none", "f", "y"), "y");
+    EXPECT_TRUE(xdump::profile::read_bool(table, "on", "f", false));
+    EXPECT_TRUE(xdump::profile::read_bool(table, "none", "f", true));
+    EXPECT_EQ(xdump::profile::read_list(table, "list", "f"), (std::vector<std::string>{"a", "b"}));
+    EXPECT_TRUE(xdump::profile::read_list(table, "none", "f").empty());
+}
+
+TEST(Reader, RefusesTheWrongTypes) {
+    const x::app::Value table = {{"value", 3}, {"list", {1}}};
+    const utils::exception::InternalCode code = utils::exception::InternalCode::Parser;
+
+    EXPECT_EQ(tests::tools::thrown([&] {(void)xdump::profile::read_string(table, "value", "f");}), code);
+    EXPECT_EQ(tests::tools::thrown([&] {(void)xdump::profile::read_bool(table, "value", "f", false);}), code);
+    EXPECT_EQ(tests::tools::thrown([&] {(void)xdump::profile::read_list(table, "value", "f");}), code);
+    EXPECT_EQ(tests::tools::thrown([&] {(void)xdump::profile::read_list(table, "list", "f");}), code);
+}
+
+/* ----------------------------- read_module ----------------------------- */
+
+// The module read from its module.toml
+static xdump::profile::Module read_toml(const tests::tools::Machine& machine, const std::string& toml)
+{
+    machine.module("shell", toml);
+    return xdump::profile::read_module(machine.profile() / "modules" / "shell");
+}
+
+TEST(Reader, DefaultsOfAnEmptyModule) {
+    const tests::tools::Machine machine;
+    const xdump::profile::Module module = read_toml(machine, "");
+
+    EXPECT_EQ(module.name, "shell");
+    EXPECT_EQ(module.title, "shell");
+    EXPECT_EQ(module.category, "Other");
+    EXPECT_FALSE(module.optional);
+    EXPECT_FALSE(module.applyScript);
+    EXPECT_FALSE(module.rootScript);
+}
+
+TEST(Reader, ReadsEveryEntry) {
+    const tests::tools::Machine machine;
+    const std::filesystem::path folder = machine.profile() / "modules" / "shell";
+
+    tests::tools::write(folder / "apply.sh", "true\n");
+    tests::tools::write(folder / "status.sh", "true\n");
+    const xdump::profile::Module module = read_toml(machine,
+        "optional = true\n"
+        "[when]\nfamily = [\"fedora\"]\n"
+        "[packages]\nall = [\"zsh\"]\narch = [\"zsh-completions\"]\n"
+        "[flatpak]\napps = [\"org.example.App\"]\n"
+        "[[files]]\nsource = \"files/zshrc\"\ntarget = \"~/.zshrc\"\nmode = \"link\"\n"
+        "[[services]]\nname = \"podman.socket\"\n"
+        "[[services]]\nname = \"sshd.service\"\nscope = \"system\"\n"
+        "[script]\nroot = true\n");
+
+    EXPECT_TRUE(module.optional);
+    EXPECT_EQ(module.when.families, std::vector<std::string>{"fedora"});
+    EXPECT_EQ(module.packages, std::vector<std::string>{"zsh"});
+    EXPECT_EQ(module.familyPackages.at("arch"), std::vector<std::string>{"zsh-completions"});
+    EXPECT_EQ(module.flatpaks, std::vector<std::string>{"org.example.App"});
+    ASSERT_EQ(module.files.size(), 1u);
+    EXPECT_EQ(module.files[0].mode, xdump::profile::FileMode::Link);
+    ASSERT_EQ(module.services.size(), 2u);
+    EXPECT_TRUE(module.services[0].user);
+    EXPECT_FALSE(module.services[1].user);
+    EXPECT_TRUE(module.applyScript);
+    EXPECT_FALSE(module.revertScript);
+    EXPECT_TRUE(module.statusScript);
+    EXPECT_TRUE(module.rootScript);
+}
+
+TEST(Reader, RefusesDangerousEntries) {
+    const tests::tools::Machine machine;
+    const std::vector<std::string> wrong = {
+        "packages = [\"-y\"]\n",
+        "packages = [\"a b\"]\n",
+        "[[files]]\nsource = \"../secret\"\ntarget = \"~/x\"\n",
+        "[[files]]\nsource = \"/etc/passwd\"\ntarget = \"~/x\"\n",
+        "[[files]]\nsource = \"files/x\"\ntarget = \"relative\"\n",
+        "[[files]]\nsource = \"files/x\"\ntarget = \"~/../x\"\n",
+        "[[files]]\nsource = \"files/x\"\ntarget = \"/etc/../x\"\n",
+        "[[files]]\nsource = \"files/x\"\ntarget = \"~/x\"\nmode = \"move\"\n",
+        "[[services]]\nname = \"--now\"\n",
+        "[[services]]\nname = \"a.service\"\nscope = \"all\"\n",
+        "[names.fd]\nfedora = \"-x\"\n",
+        "not toml",
+    };
+
+    for (const std::string& toml: wrong)
+        EXPECT_EQ(tests::tools::thrown([&] {(void)read_toml(machine, toml);}), utils::exception::InternalCode::Parser) << toml;
+}

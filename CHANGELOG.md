@@ -16,5 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
-### In Progress
-- Idea document, architecture and roadmap (`docs/dev/`), no code yet
+## [0.1.0]
+
+### Added
+- Engine: status, plan, apply and revert, with a journal of what was really changed
+- Modules in TOML (packages, flatpaks, files, services) and custom bash modules
+- Package managers of fedora, debian and arch like systems, missing packages reported and skipped
+- Dotfiles copied or linked, with differences shown and backups restored by the revert
+- Approval of a profile, asked again when it changes; typed confirmation for risky targets
+- Command line (`status`, `plan`, `apply`, `revert`, `trust`, `profile`) and terminal menu
+- Example profile and container test script

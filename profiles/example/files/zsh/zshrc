@@ -1,0 +1,13 @@
+# History shared between the terminals
+HISTFILE=~/.zsh_history
+HISTSIZE=10000
+SAVEHIST=10000
+setopt share_history hist_ignore_dups
+
+# Completion
+autoload -Uz compinit && compinit
+
+# Prompt: folder, then > (red after a failed command)
+PROMPT='%F{blue}%~%f %(?.%F{green}.%F{red})>%f '
+
+alias ll='ls -lh'
