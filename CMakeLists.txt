@@ -32,7 +32,7 @@ find_package(libx 0.6 CONFIG REQUIRED COMPONENTS ${X_COMPONENTS} OPTIONAL_COMPON
 
 set(XDUMP_WITH_GUI OFF)
 if(XDUMP_GUI)
-    find_package(Qt6 6.4 QUIET COMPONENTS Core Gui Widgets) # Window of xdump
+    find_package(Qt6 6.5 QUIET COMPONENTS Core Gui Widgets) # Window of xdump
     if(Qt6_FOUND AND TARGET x::ui)
         set(XDUMP_WITH_GUI ON)
     else()
