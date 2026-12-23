@@ -685,7 +685,7 @@ target = "/etc/udev/rules.d/70-example.rules"</code></pre>
 <!-- 8 -->
 <section id="build">
   <h2><span data-lang="en">8. Build and tests</span><span data-lang="fr">8. Compilation et tests</span></h2>
-  <p><span data-lang="en">CMake 3.20, clang (C++20), libutils 5 and libx 0.6. The window needs Qt 6.5 and is left out with <code>-DXDUMP_GUI=OFF</code>.</span><span data-lang="fr">CMake 3.20, clang (C++20), libutils 5 et libx 0.6. La fenêtre demande Qt 6.5 ; <code>-DXDUMP_GUI=OFF</code> la retire.</span></p>
+  <p><span data-lang="en">CMake 3.20, clang (C++20), libutils 5 and libx 0.7. The window needs Qt 6.5 and is left out with <code>-DXDUMP_GUI=OFF</code>.</span><span data-lang="fr">CMake 3.20, clang (C++20), libutils 5 et libx 0.7. La fenêtre demande Qt 6.5 ; <code>-DXDUMP_GUI=OFF</code> la retire.</span></p>
 <pre data-title="Build and install"><code>cmake -S . -B build -DCMAKE_BUILD_TYPE=Optimized
 cmake --build build --parallel 2
 sudo cmake --install build</code></pre>

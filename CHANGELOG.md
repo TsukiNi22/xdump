@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
+### Changed
+- libx 0.7 is required to build; the CI uses its workflows `v0.7.0`, which sign the RPM of a release when the GPG secrets are set
+
 ### Fixed
 - A package, flatpak or service listed by several modules is recorded for each, and a revert removes it only with its last applied owner
 - A shortcut which failed to be made is not added to the list of shortcuts
