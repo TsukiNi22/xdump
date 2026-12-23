@@ -55,6 +55,8 @@ class IFamily {
         /* changes, run as root */
         _nodiscard virtual xdump::platform::Words installCommand(const xdump::platform::Words& names) const = 0;
         _nodiscard virtual xdump::platform::Words removeCommand(const xdump::platform::Words& names) const = 0;
+        /* boot */
+        _nodiscard virtual xdump::platform::Words bootMenuCommand(void) const = 0; // regenerates the menu of GRUB, as root
         // ----------- Destructor --------- //
         virtual ~IFamily() = default;
 };

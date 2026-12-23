@@ -1,0 +1,2 @@
+# Invented device: replace the ids with the ones of `lsusb`
+SUBSYSTEM=="usb", ATTR{idVendor}=="ffff", ATTR{idProduct}=="0001", TAG+="uaccess"

@@ -71,3 +71,32 @@ bool xdump::safety::is_under(const std::filesystem::path& path, const std::files
     const std::filesystem::path relative = real.lexically_relative(base);
     return !relative.empty() && (relative == "." || xdump::safety::is_inside(relative));
 }
+
+bool xdump::safety::is_grub_name(std::string_view name)
+{
+    if (!name.starts_with("GRUB_") || name.size() > 100) return false;
+    return std::all_of(name.begin(), name.end(), [](const char c) {return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';});
+}
+
+bool xdump::safety::is_grub_value(std::string_view value)
+{
+    if (value.size() > 4096) return false;
+    return std::all_of(value.begin(), value.end(), [](const char c) {
+        const bool control = (c >= '\0' && c < ' ') || c == '\x7f';
+        return !control && c != '"' && c != '\\' && c != '$' && c != '`';
+    });
+}
+
+bool xdump::safety::is_pam_module(std::string_view module)
+{
+    if (!module.starts_with("pam_") || !module.ends_with(".so") || module == "pam_permit.so") return false;
+    return xdump::safety::is_token(module) && module.find('/') == std::string_view::npos;
+}
+
+bool xdump::safety::is_pam_argument(std::string_view argument)
+{
+    if (argument.empty() || argument.size() > 1024) return false;
+    return std::all_of(argument.begin(), argument.end(), [](const char c) {
+        return c > ' ' && c < '\x7f' && c != '#' && c != '[' && c != ']' && c != '\\';
+    });
+}

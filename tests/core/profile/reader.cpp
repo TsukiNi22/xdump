@@ -147,3 +147,35 @@ TEST(Reader, RefusesDangerousEntries) {
     for (const std::string& toml: wrong)
         EXPECT_EQ(tests::tools::thrown([&] {(void)read_toml(machine, toml);}), utils::exception::InternalCode::Parser) << toml;
 }
+
+/* ------------------------------ boot, login ---------------------------- */
+
+TEST(Reader, ReadsTheBootAndLoginEntries) {
+    const tests::tools::Machine machine;
+    const xdump::profile::Module module = read_toml(machine,
+        "[grub]\nGRUB_TIMEOUT = 2\nGRUB_DISABLE_RECOVERY = true\n[plymouth]\ntheme = \"spinner\"\n"
+        "[boot]\norder = [\"Fedora\"]\n[[pam]]\nservice = \"sudo\"\nmodule = \"pam_u2f.so\"\n");
+
+    ASSERT_EQ(module.grub.size(), 2u);
+    EXPECT_EQ(module.grub[0].name, "GRUB_DISABLE_RECOVERY");
+    EXPECT_EQ(module.grub[0].value, "true");
+    EXPECT_EQ(module.grub[1].value, "2");
+    EXPECT_EQ(module.plymouth, "spinner");
+    EXPECT_EQ(module.bootOrder, std::vector<std::string>{"Fedora"});
+    ASSERT_EQ(module.pam.size(), 1u);
+    EXPECT_EQ(module.pam[0].control, "sufficient");
+}
+
+TEST(Reader, RefusesBootAndLoginEntriesThatCouldLockOut) {
+    const tests::tools::Machine machine;
+    const utils::exception::InternalCode code = utils::exception::InternalCode::Parser;
+
+    for (const std::string& toml: {
+        std::string("[grub]\nTIMEOUT = 2\n"),
+        std::string("[grub]\nGRUB_CMDLINE_LINUX = \"$(x)\"\n"),
+        std::string("[[pam]]\nservice = \"../x\"\nmodule = \"pam_a.so\"\n"),
+        std::string("[[pam]]\nservice = \"sudo\"\nmodule = \"pam_permit.so\"\n"),
+        std::string("[[pam]]\nservice = \"sudo\"\ncontrol = \"required\"\nmodule = \"pam_a.so\"\n"),
+    })
+        EXPECT_EQ(tests::tools::thrown([&](void) {(void)read_toml(machine, toml);}), code) << toml;
+}

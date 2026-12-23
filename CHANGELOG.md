@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
+## [1.1.0]
+
+### Added
+- Boot modules: `[grub]` variables, `[plymouth]` theme and `[boot]` EFI order, each with its revert
+- Login modules: `[[pam]]` lines, `sufficient` or `optional` only, linked services left alone
+- udev modules: rules given as `[[files]]` are reloaded, and reloaded again after a revert
+- Safeguards of these modules: applied by name only, name of the computer typed, backup, `apply.sh` refused without `revert.sh`
+- Example modules `boot-menu`, `security-key` and `usb-rule`, and their tests for a throwaway virtual machine
+
 ## [1.0.0]
 
 ### Added

@@ -62,7 +62,7 @@ TEST(Shortcuts, AllAreAddedToTheList) {
     ASSERT_EQ(paths.size(), 3u);
     EXPECT_EQ(paths[0], "/mine/");
     EXPECT_EQ(machine.host.settings[key_of("Files", "command")], "'files'");
-    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Applied);
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Set);
     EXPECT_TRUE(workspace.engine().apply({}).steps.empty());
 }
 

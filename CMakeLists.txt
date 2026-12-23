@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 set(TARGET xdump)
 set(CMAKE_CXX_COMPILER clang++)
-project(${TARGET} VERSION 1.0.0 LANGUAGES CXX)
+project(${TARGET} VERSION 1.1.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -90,6 +90,12 @@ set(SRC_CORE
     src/xdump/core/action/Desktop.cpp
     src/xdump/core/action/Script.cpp
     src/xdump/core/action/Files.cpp
+    src/xdump/core/action/BootOrder.cpp
+    src/xdump/core/action/Plymouth.cpp
+    src/xdump/core/action/Grub.cpp
+    src/xdump/core/action/Udev.cpp
+    src/xdump/core/action/edit.cpp
+    src/xdump/core/action/Pam.cpp
 
     ## Core (sub-part: plan)
     src/xdump/core/plan/Context.cpp

@@ -239,6 +239,61 @@ static void read_shortcuts(xdump::profile::Module& module, const x::app::Value& 
     }
 }
 
+static void read_grub(xdump::profile::Module& module, const x::app::Value& values, std::string_view where)
+{
+    if (!values.contains("grub")) return;
+
+    const x::app::Value& grub = values.at("grub");
+
+    if (!grub.is_object()) invalid(where, "grub must be a table");
+    for (auto variable = grub.begin(); variable != grub.end(); ++variable) {
+        if (!xdump::safety::is_grub_name(variable.key())) invalid(where, "grub takes GRUB_ variables: '" + variable.key() + "'");
+        const x::app::Value& value = variable.value();
+        std::string text;
+
+        if (value.is_boolean() || value.is_number()) text = value.dump();
+        else if (value.is_string()) text = value.get<std::string>();
+        else invalid(where, "grub." + variable.key() + " is a text, a number or true / false");
+        if (!xdump::safety::is_grub_value(text)) invalid(where, "grub." + variable.key() + " takes no quote, '\\', '$' or '`'");
+        module.grub.push_back({variable.key(), text});
+    }
+}
+
+static void read_boot(xdump::profile::Module& module, const x::app::Value& values, std::string_view where)
+{
+    if (values.contains("plymouth")) {
+        if (!values.at("plymouth").is_object()) invalid(where, "plymouth must be a table");
+        module.plymouth = xdump::profile::read_string(values.at("plymouth"), "theme", where);
+        if (!module.plymouth.empty() && (!xdump::safety::is_token(module.plymouth) || module.plymouth.find('/') != std::string::npos))
+            invalid(where, "invalid plymouth theme: '" + module.plymouth + "'");
+    }
+    if (!values.contains("boot")) return;
+    if (!values.at("boot").is_object()) invalid(where, "boot must be a table");
+    module.bootOrder = xdump::profile::read_list(values.at("boot"), "order", where);
+    for (const std::string& label: module.bootOrder)
+        if (!single_line(label, 200)) invalid(where, "boot.order is a list of labels of the firmware entries");
+}
+
+static void read_pam(xdump::profile::Module& module, const x::app::Value& values, std::string_view where)
+{
+    for (const x::app::Value& table: read_tables(values, "pam", where)) {
+        xdump::profile::PamEntry entry;
+
+        entry.service = xdump::profile::read_string(table, "service", where);
+        entry.control = xdump::profile::read_string(table, "control", where, "sufficient");
+        entry.module = xdump::profile::read_string(table, "module", where);
+        entry.arguments = xdump::profile::read_list(table, "arguments", where);
+        if (!xdump::safety::is_token(entry.service) || entry.service.starts_with('.') || entry.service.find('/') != std::string::npos)
+            invalid(where, "pam.service is a file of /etc/pam.d: '" + entry.service + "'");
+        if (entry.control != "sufficient" && entry.control != "optional")
+            invalid(where, "pam.control is sufficient or optional: the others can lock you out");
+        if (!xdump::safety::is_pam_module(entry.module)) invalid(where, "pam.module refused: '" + entry.module + "'");
+        for (const std::string& argument: entry.arguments)
+            if (!xdump::safety::is_pam_argument(argument)) invalid(where, "invalid pam argument: '" + argument + "'");
+        module.pam.push_back(std::move(entry));
+    }
+}
+
 xdump::profile::Module xdump::profile::read_module(const std::filesystem::path& folder)
 {
     xdump::profile::Module module;
@@ -266,6 +321,9 @@ xdump::profile::Module xdump::profile::read_module(const std::filesystem::path& 
     read_theme(module, values, where);
     read_settings(module, values, where);
     read_shortcuts(module, values, where);
+    read_grub(module, values, where);
+    read_boot(module, values, where);
+    read_pam(module, values, where);
 
     std::error_code error;
     module.applyScript = std::filesystem::is_regular_file(folder / "apply.sh", error);

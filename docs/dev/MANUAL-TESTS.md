@@ -27,6 +27,12 @@ What the unit tests can't check: a real terminal, a real password prompt, real p
 - [ ] `capture` on a tweaked desktop, then apply in a fresh VM: same theme, preferences and shortcuts
 - [ ] The same profile in a session without GNOME: the module is skipped, nothing else fails
 
+## Boot, udev and login (in a VM with a snapshot)
+- [ ] `XDUMP_VM=throwaway tests/vm/boot.sh apply` on fedora, debian and arch (EFI VM), reboot: the menu shows, the boot screen theme is the new one; then `boot.sh revert` and reboot
+- [ ] `XDUMP_VM=throwaway tests/vm/udev.sh`: the rule is written, loaded and removed
+- [ ] `XDUMP_VM=throwaway tests/vm/login.sh`, a root shell open aside: `sudo` still asks and works before and after; with an enrolled key, a touch is enough
+- [ ] Window and menu: a boot, udev or login plan asks for the name of the computer, a wrong one does nothing
+
 ## Packages
 - [ ] Packages built by the CI install on fedora, debian and arch; the window starts from the menu of the desktop
 - [ ] `setup.sh --install` on a fresh machine

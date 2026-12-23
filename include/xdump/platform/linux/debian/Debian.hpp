@@ -39,7 +39,8 @@ class Debian: public xdump::platform::IFamily {
 
         // ------------ Function ---------- //
         /* getter */
-        _nodiscard std::string_view name(void) const override {return "debian";};
+        _nodiscard std::string_view name(void) const override                  {return "debian";};
+        _nodiscard xdump::platform::Words bootMenuCommand(void) const override {return {"update-grub"};};
 };
 
 } // namespace end

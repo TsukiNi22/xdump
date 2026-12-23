@@ -8,7 +8,7 @@ xdump/
 │   ├── core/                 no interface
 │   │   ├── profile/          manifest, modules, order
 │   │   ├── plan/             dry run, state, apply, revert
-│   │   ├── action/           packages, files, desktop settings, services, script
+│   │   ├── action/           packages, files, desktop settings, services, script, boot, udev, PAM
 │   │   ├── safety/           backup, trust, secret filters
 │   │   ├── capture/          profile from the current machine
 │   │   └── sync/             bundle, folder, git
@@ -17,6 +17,7 @@ xdump/
 │   └── ui/
 │       ├── tty/
 │       └── gui/              Qt, no-code editing
+├── tests/vm/                 boot, udev and login, in a throwaway VM
 └── profiles/example/         example profile
 ```
 

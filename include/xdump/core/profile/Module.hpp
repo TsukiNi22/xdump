@@ -14,7 +14,7 @@ File Name:
 ##  @file Module.hpp
 
 File Description:
-##  Module of a profile: what it installs, writes and enables
+##  Module of a profile: what it installs, writes, enables and sets at boot and login
 \**************************************************************/
 #ifndef XDUMP_MODULE_H
     #define XDUMP_MODULE_H
@@ -70,6 +70,20 @@ struct Theme {
     std::string cursor;
 };
 
+// A variable of /etc/default/grub
+struct GrubEntry {
+    std::string name;  // "GRUB_TIMEOUT"
+    std::string value; // without its quotes
+};
+
+// A line of authentication added to a PAM service, a security key for example
+struct PamEntry {
+    std::string service; // file of /etc/pam.d: "sudo"
+    std::string control; // "sufficient" or "optional": never one that could lock a login
+    std::string module;  // "pam_u2f.so"
+    std::vector<std::string> arguments;
+};
+
 // Every list given must match, an empty list always does
 struct Condition {
     std::vector<std::string> families; // "fedora", "debian", "arch"
@@ -93,6 +107,10 @@ struct Module {
     xdump::profile::Theme theme;
     std::vector<xdump::profile::SettingEntry> settings;
     std::vector<xdump::profile::ShortcutEntry> shortcuts;
+    std::vector<xdump::profile::GrubEntry> grub;
+    std::string plymouth; // boot screen theme, empty: left as it is
+    std::vector<std::string> bootOrder; // labels of the firmware entries, first booted first
+    std::vector<xdump::profile::PamEntry> pam;
     std::filesystem::path folder; // modules/<name>
     bool applyScript = false; // apply.sh is there
     bool revertScript = false;

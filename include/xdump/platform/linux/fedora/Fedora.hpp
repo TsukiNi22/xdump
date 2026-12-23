@@ -39,7 +39,8 @@ class Fedora: public xdump::platform::IFamily {
 
         // ------------ Function ---------- //
         /* getter */
-        _nodiscard std::string_view name(void) const override {return "fedora";};
+        _nodiscard std::string_view name(void) const override                  {return "fedora";};
+        _nodiscard xdump::platform::Words bootMenuCommand(void) const override {return {"grub2-mkconfig", "-o", "/boot/grub2/grub.cfg"};};
 };
 
 } // namespace end

@@ -23,6 +23,8 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>              // _nodiscard
     #include "xdump/core/host/IHost.hpp"    // xdump::host::IHost
+    #include <system_error>                 // std::error_code
+    #include <filesystem>                   // std::filesystem::copy_file
     #include <algorithm>                    // std::find
     #include <utility>                      // std::pair
     #include <string>                       // std::string
@@ -74,12 +76,27 @@ class FakeHost: public xdump::host::IHost {
             return {1, "", false, false};
         };
 
+        // install, cp and mkdir of the steps run as root: done in the folders of the test
+        inline static void write_files_(const std::vector<std::string>& command)
+        {
+            const std::filesystem::path target = command.back();
+            std::error_code error;
+
+            if (command[0] == "mkdir")
+                (void)std::filesystem::create_directories(target, error);
+            else {
+                (void)std::filesystem::create_directories(target.parent_path(), error);
+                (void)std::filesystem::copy_file(command[command.size() - 2], target, std::filesystem::copy_options::overwrite_existing, error);
+            }
+        };
+
         // dnf, flatpak and systemctl: their effect on the sets
         inline void apply_(const std::vector<std::string>& command)
         {
             if (command.size() < 2) return;
             const std::string& program = command[0];
-            if (program == "gsettings" || program == "dconf") this->write_settings_(command);
+            if (program == "install" || program == "cp" || program == "mkdir") this->write_files_(command);
+            else if (program == "gsettings" || program == "dconf") this->write_settings_(command);
             else if (program == "dnf" && command.size() > 3) {
                 for (std::size_t i = 3; i < command.size(); ++i) {
                     if (command[1] == "install") (void)this->installed.insert(command[i]);

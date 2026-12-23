@@ -1,6 +1,6 @@
 # xdump
 
-Rebuilds your Linux setup (packages, dotfiles, services, desktop) from one editable profile.
+Rebuilds your Linux setup (packages, dotfiles, services, desktop, boot, login) from one editable profile.
 
 ### Table of Contents
  - [Features](#features)
@@ -18,6 +18,7 @@ Rebuilds your Linux setup (packages, dotfiles, services, desktop) from one edita
 - **Profile:** TOML for the basics, bash for the rest.
 - **Safe:** plan before anything, backup and revert, approval of imported profiles.
 - **Desktop:** theme, settings and keyboard shortcuts of GNOME.
+- **Boot and login:** boot menu, screen and order, udev, PAM, all revertible.
 - **Portable:** export to one file, capture a machine into a profile, secrets left out.
 - **Everywhere:** fedora, debian and arch like systems.
 - **Synced:** a git repository or a folder, nothing pushed without your yes.
@@ -43,7 +44,9 @@ Build requirements (only needed for the [Quick Setup 1](#quick-setup---1-all)):
 | Qt (window, off with `-DXDUMP_GUI=OFF`) | 6.5 | `qt6-qtbase-devel` | `qt6-base-dev` |
 | JSON and TOML headers | - | `json-devel tomlplusplus-devel` | `nlohmann-json3-dev libtomlplusplus-dev` |
 
-At run time: `git`, `curl`, `bash`, and `gsettings` / `dconf` for the desktop parts (skipped with a notice without them).
+At run time: `git`, `curl` and `bash`. Skipped with a notice when missing:
+- **Desktop:** `gsettings` / `dconf`.
+- **Boot:** `plymouth-set-default-theme`, `efibootmgr`.
 
 ## Packages
 > [!NOTE]
@@ -83,34 +86,49 @@ curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xdump/main/setup.sh | bas
 | `xdump --gui` | Window: the same, plus editing and sync |
 | `xdump status` | State of every module |
 | `xdump plan [module...]` | What apply would do, nothing is run |
-| `xdump trust` | Shows the scripts and root actions, then approves the profile |
+| `xdump trust` | Shows scripts and root actions, then approves |
 | `xdump apply [module...]` | Sets the modules |
 | `xdump revert [module...]` | Undoes what xdump changed |
 | `xdump profile [folder]` | Shows or chooses the profile |
-| `xdump capture <folder> [path...]` | A new profile from this machine, plus the paths given |
+| `xdump capture <folder> [path...]` | New profile from this machine and given paths |
 | `xdump export <file>` | Writes the profile as one file |
 | `xdump import <file> <folder>` | Unpacks such a file into an empty folder |
-| `xdump sync [push\|pull\|off]` | State of the sync, sends or takes the profile |
+| `xdump sync [push\|pull\|off]` | Sync state, sends or takes the profile |
 | `xdump sync git <url>` | Keeps the profile in a git repository |
-| `xdump sync folder <path>` | Keeps a copy of the profile in a folder |
+| `xdump sync folder <path>` | Keeps a profile copy in a folder |
 
 The profile comes from `--profile`, then `XDUMP_PROFILE`, then the chosen one, then the current folder.
+
+`apply` without a name leaves out optional, boot, udev and login modules.
+
+Their plan asks for the name of this computer:
+- typed, or given with `--confirm <host>`;
+- never replaced by `--yes`.
 
 > [!CAUTION]
 > A profile runs commands and scripts, some as root. Approve it like you would a program.
 
 ### Sync
-- **Git:** the commit is automatic, the push waits for your yes. A secret found stops it, a public GitHub repository is asked about even with `--yes`.
-- **Folder:** only what changed since the last sync goes over. A file changed on both sides stops everything until you choose with `--keep local` or `--keep remote`.
+- **Git:** automatic commit, push after your yes.
+  - A secret found stops it.
+  - A public GitHub repository is asked about, even with `--yes`.
+- **Folder:** only the changes since the last sync go over.
+  - A file changed on both sides stops everything.
+  - Choose with `--keep local` or `--keep remote`.
 
 ### Window
-The `Editor` page creates and removes modules, fills packages, flatpaks, services, needs, theme, settings and shortcuts, and takes files from your home into the profile. A removed module is kept aside, and an edited profile is approved again before it applies.
+The `Editor` page:
+- creates and removes modules, a removed one is kept aside;
+- fills packages, flatpaks, services, needs, theme, settings and shortcuts;
+- takes files from your home into the profile.
+
+An edited profile is approved again before it applies.
 
 ## Profile
 ```text
 my-setup/
 ├── xdump.toml                 # name, modules in order
-├── modules/<name>/module.toml # packages, flatpak, files, services, desktop
+├── modules/<name>/module.toml # packages, flatpak, files, services, desktop, boot, login
 │                  apply.sh    # only when TOML is not enough (revert.sh, status.sh)
 └── files/                     # dotfiles
 ```
@@ -130,6 +148,42 @@ binding = "<Super>Return"
 command = "ptyxis --new-window"
 ```
 
+### Boot, udev and login
+```toml
+[grub]                  # /etc/default/grub, then the menu is regenerated
+GRUB_TIMEOUT = 3
+
+[plymouth]              # boot screen, the initramfs is rebuilt
+theme = "spinner"
+
+[boot]                  # EFI boot order, labels as efibootmgr shows them
+order = ["Linux", "Windows Boot Manager"]
+
+[[pam]]                 # one line added to /etc/pam.d/sudo
+service = "sudo"
+control = "sufficient"  # or "optional"
+module = "pam_u2f.so"
+arguments = ["cue"]
+
+[[files]]               # a udev rule, the rules are reloaded
+source = "files/udev/70-example.rules"
+target = "/etc/udev/rules.d/70-example.rules"
+```
+
+| Safeguard | What it does |
+| --------- | ------------ |
+| Named only | Never part of an `apply` without names |
+| Confirmation | Computer name asked, apply and revert |
+| Backup | System file copied before writing |
+| Revert | Undoes xdump changes, keeps later ones |
+| Script | `apply.sh` refused without `revert.sh` |
+| PAM | `sufficient` / `optional`, no `pam_permit.so`, no link |
+
+> [!CAUTION]
+> A mistake at boot or login can lock you out: try it in a VM first.
+
+Keep a root shell open until a new login rule was tried.
+
 See [profiles/example](profiles/example).
 
 > [!IMPORTANT]
@@ -139,6 +193,9 @@ See [profiles/example](profiles/example).
 ```bash
 make tests
 ```
+
+[tests/vm](tests/vm) holds the boot, udev and login scripts.
+They refuse to run outside a throwaway virtual machine.
 
 ## Documentation
 - [HTML documentation](https://tsukini22.github.io/xdump/docs/)

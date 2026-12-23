@@ -1,0 +1,17 @@
+title = "Security key"
+description = "sudo accepts a touch of a U2F key, the password still works. Register the key with pamu2fcfg."
+category = "Login"
+optional = true
+packages = ["pam-u2f", "pamu2fcfg"]
+
+[names.pam-u2f]
+debian = "libpam-u2f"
+
+[names.pamu2fcfg]
+arch = ""
+
+# Only sufficient or optional: a missing key never locks you out
+[[pam]]
+service = "sudo"
+module = "pam_u2f.so"
+arguments = ["cue"]

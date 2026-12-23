@@ -77,3 +77,11 @@ TEST(Family, SplitsAndJoins) {
     EXPECT_EQ(xdump::platform::split_lines(" a \n\n b\n"), (std::vector<std::string>{"a", "b"}));
     EXPECT_EQ(xdump::platform::with_words({"a"}, {"b", "c"}), (std::vector<std::string>{"a", "b", "c"}));
 }
+
+TEST(Family, CommandOfTheBootMenu) {
+    EXPECT_EQ(xdump::platform::make_family("fedora")->bootMenuCommand(),
+        (xdump::platform::Words{"grub2-mkconfig", "-o", "/boot/grub2/grub.cfg"}));
+    EXPECT_EQ(xdump::platform::make_family("debian")->bootMenuCommand(), xdump::platform::Words{"update-grub"});
+    EXPECT_EQ(xdump::platform::make_family("arch")->bootMenuCommand(),
+        (xdump::platform::Words{"grub-mkconfig", "-o", "/boot/grub/grub.cfg"}));
+}

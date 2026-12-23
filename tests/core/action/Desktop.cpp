@@ -62,7 +62,7 @@ TEST(Desktop, NothingToDoWhenAlreadySet) {
     machine.host.settings["/org/example/name"] = "'x'";
     xdump::workspace::Workspace workspace = machine.workspace();
 
-    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Applied);
+    EXPECT_EQ(workspace.engine().status()[0].state, xdump::plan::State::Set);
     EXPECT_TRUE(workspace.engine().apply({}).steps.empty());
 }
 

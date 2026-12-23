@@ -19,6 +19,7 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xdump/core/action/Files.hpp"
+#include "xdump/core/action/edit.hpp"
 #include "xdump/core/safety/diff.hpp"
 #include <x/security/crypto/bytes.hpp>
 #include <x/security/crypto/hash.hpp>
@@ -105,37 +106,6 @@ void xdump::action::Files::check(const xdump::plan::Context& context, const xdum
     tally.total += missing.size();
 }
 
-// Copy of what is at `file` into `backup`, as root when the file is a system one
-static void backup_steps(const std::string& module, const std::filesystem::path& file, const std::filesystem::path& backup,
-    const bool root, xdump::plan::Plan& plan)
-{
-    xdump::plan::Step step;
-    step.module = module;
-    step.title = "back up " + file.string();
-    step.root = root;
-
-    if (!root) {
-        step.operation = xdump::plan::Operation::Copy;
-        step.source = file;
-        step.target = backup;
-    } else {
-        xdump::plan::Step folder = step;
-        folder.title = "make the backup folder of " + file.string();
-        folder.command = {"mkdir", "-p", "--", backup.parent_path().string()};
-        plan.steps.push_back(std::move(folder));
-        step.command = {"cp", "-a", "--", file.string(), backup.string()};
-    }
-    plan.steps.push_back(std::move(step));
-}
-
-static std::filesystem::path backup_path(const xdump::plan::Context& context, const std::string& module,
-    const std::filesystem::path& file, const bool root)
-{
-    const std::filesystem::path folder = root ? context.systemRoot / "var/lib/xdump/backup" : context.state / "backup";
-
-    return folder / context.run / module / file.relative_path();
-}
-
 static xdump::plan::Step write_step(const std::string& module, const xdump::action::Placement& placement)
 {
     xdump::plan::Step step;
@@ -169,8 +139,8 @@ void xdump::action::Files::plan(const xdump::plan::Context& context, const xdump
         }
 
         const bool existed = !before.empty();
-        const std::filesystem::path backup = backup_path(context, module.name, placement.target, placement.root);
-        if (existed) backup_steps(module.name, placement.target, backup, placement.root, plan);
+        const std::filesystem::path backup = xdump::action::backup_path(context, module.name, placement.target, placement.root);
+        if (existed) xdump::action::backup_steps(module.name, placement.target, backup, placement.root, plan);
 
         xdump::plan::Step step = write_step(module.name, placement);
         if (!before.starts_with("link:")) step.detail = xdump::safety::line_diff(content(placement.target), content(placement.source));
@@ -204,8 +174,8 @@ void xdump::action::Files::revert(const xdump::plan::Context& context, const xdu
     }
     // Changed since the apply: kept aside before being replaced
     if (!now.empty() && now != record.value("written", "")) {
-        const std::filesystem::path aside = backup_path(context, module.name, target, root);
-        backup_steps(module.name, target, aside, root, plan);
+        const std::filesystem::path aside = xdump::action::backup_path(context, module.name, target, root);
+        xdump::action::backup_steps(module.name, target, aside, root, plan);
         plan.notices.push_back(module.name + ": " + target.string() + " changed since the apply, kept in " + aside.string());
     }
 

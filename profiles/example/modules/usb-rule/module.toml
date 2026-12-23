@@ -1,0 +1,8 @@
+title = "USB rule"
+description = "A udev rule giving the logged in user an invented USB device."
+category = "Devices"
+optional = true
+
+[[files]]
+source = "files/udev/70-xdump-example.rules"
+target = "/etc/udev/rules.d/70-xdump-example.rules"

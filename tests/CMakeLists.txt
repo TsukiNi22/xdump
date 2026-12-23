@@ -26,6 +26,12 @@ set(SRC
     core/action/Desktop.cpp
     core/action/Script.cpp
     core/action/Files.cpp
+    core/action/BootOrder.cpp
+    core/action/Plymouth.cpp
+    core/action/Grub.cpp
+    core/action/Udev.cpp
+    core/action/edit.cpp
+    core/action/Pam.cpp
 
     # Core (sub-part: plan)
     core/plan/Context.cpp

@@ -39,7 +39,8 @@ class Arch: public xdump::platform::IFamily {
 
         // ------------ Function ---------- //
         /* getter */
-        _nodiscard std::string_view name(void) const override {return "arch";};
+        _nodiscard std::string_view name(void) const override                  {return "arch";};
+        _nodiscard xdump::platform::Words bootMenuCommand(void) const override {return {"grub-mkconfig", "-o", "/boot/grub/grub.cfg"};};
 };
 
 } // namespace end

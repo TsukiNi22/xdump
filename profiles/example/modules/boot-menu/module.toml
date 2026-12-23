@@ -1,0 +1,16 @@
+title = "Boot menu"
+description = "A boot menu shown for three seconds and the spinner boot screen."
+category = "Boot"
+optional = true
+
+# Variables of /etc/default/grub, the menu is regenerated after them
+[grub]
+GRUB_TIMEOUT = 3
+GRUB_TIMEOUT_STYLE = "menu"
+
+[plymouth]
+theme = "spinner"
+
+# The labels of `efibootmgr` differ on every computer, so none here:
+# [boot]
+# order = ["Fedora"]

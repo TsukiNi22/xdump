@@ -22,6 +22,7 @@ File Description:
 #include "xdump/core/action/Packages.hpp"
 #include "xdump/core/action/Desktop.hpp"
 #include "xdump/core/plan/Engine.hpp"
+#include "xdump/core/action/Pam.hpp"
 #include <x/app/system.hpp>
 #include <algorithm>
 #include <utility>
@@ -59,6 +60,8 @@ std::set<xdump::safety::Risk> xdump::plan::module_risks(const xdump::profile::Mo
 
     for (const xdump::profile::FileEntry& entry: module.files)
         if (const std::optional<xdump::safety::Risk> risk = xdump::safety::path_risk(entry.target)) risks.insert(*risk);
+    if (!module.grub.empty() || !module.plymouth.empty() || !module.bootOrder.empty()) risks.insert(xdump::safety::Risk::Boot);
+    if (!module.pam.empty()) risks.insert(xdump::safety::Risk::Login);
     return risks;
 }
 
@@ -260,6 +263,13 @@ std::vector<std::string> xdump::plan::Engine::review(void) const
             lines.push_back(prefix + "sets " + (entry.schema.empty() ? "" : entry.schema + " ") + entry.key + " = " + entry.value);
         for (const xdump::profile::ShortcutEntry& entry: module.shortcuts)
             lines.push_back(prefix + "shortcut " + entry.binding + " runs: " + entry.command);
+        for (const xdump::profile::GrubEntry& entry: module.grub)
+            lines.push_back(prefix + "sets " + entry.name + "=\"" + entry.value + "\" of the boot menu as root (boot)");
+        if (!module.plymouth.empty()) lines.push_back(prefix + "sets the boot screen theme " + module.plymouth + " as root (boot)");
+        for (std::size_t i = 0; i < module.bootOrder.size(); ++i)
+            lines.push_back(prefix + "boot order as root (boot), rank " + std::to_string(i + 1) + ": " + module.bootOrder[i]);
+        for (const xdump::profile::PamEntry& entry: module.pam)
+            lines.push_back(prefix + "adds to /etc/pam.d/" + entry.service + " as root (login): " + xdump::action::pam_line(entry));
     }
     return lines;
 }
