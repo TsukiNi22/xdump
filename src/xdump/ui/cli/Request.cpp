@@ -25,10 +25,10 @@ File Description:
 #include <array>
 
 // The flags followed by a value: the word after them is not a command
-static constexpr std::array<std::string_view, 3> VALUE_FLAGS = {"--profile", "--confirm", "--completion"};
+static constexpr std::array<std::string_view, 4> VALUE_FLAGS = {"--profile", "--confirm", "--completion", "--keep"};
 
 // <name, what it does>
-static constexpr std::array<std::pair<std::string_view, std::string_view>, 9> COMMANDS = {{
+static constexpr std::array<std::pair<std::string_view, std::string_view>, 10> COMMANDS = {{
     {"status", "state of every module"},
     {"plan", "what apply would do (plan [module...])"},
     {"apply", "set the modules (apply [module...])"},
@@ -38,6 +38,7 @@ static constexpr std::array<std::pair<std::string_view, std::string_view>, 9> CO
     {"export", "write the profile as one file (export <file>)"},
     {"import", "unpack such a file (import <file> <folder>)"},
     {"capture", "a new profile from this machine (capture <folder> [path...])"},
+    {"sync", "keep the profile in git or a folder (sync [folder <path> | git <url> | off | push | pull])"},
 }};
 
 std::string xdump::cli::Request::value(const std::string& flag) const
@@ -50,12 +51,13 @@ std::string xdump::cli::Request::value(const std::string& flag) const
 void xdump::cli::set_flags(utils::arguments::ArgParser& parser)
 {
     parser.setDefaultUsage();
-    x::app::add_common_flags(parser, x::app::CommonFlag::Tty | x::app::CommonFlag::Json | x::app::CommonFlag::Doctor
+    x::app::add_common_flags(parser, x::app::CommonFlag::Tty | x::app::CommonFlag::Gui | x::app::CommonFlag::Json | x::app::CommonFlag::Doctor
         | x::app::CommonFlag::Completion | x::app::CommonFlag::Version);
     parser.setFlag("profile", {"p", "", "profile", ""}, {{"folder", true, utils::arguments::defaultTrueParsingHook}}, "Profile to use (default: the chosen one)");
     parser.setFlag("yes", {"y", "", "yes", ""}, {}, "Don't ask before applying (a risky plan still needs --confirm)");
     parser.setFlag("confirm", {"", "", "confirm", ""}, {{"host", true, utils::arguments::defaultTrueParsingHook}}, "Name of this computer: confirms a risky plan");
     parser.setFlag("details", {"", "", "details", ""}, {}, "Show the differences of the files");
+    parser.setFlag("keep", {"", "", "keep", ""}, {{"side", true, utils::arguments::defaultTrueParsingHook}}, "Side kept when a file changed on both (sync): local or remote");
 }
 
 xdump::cli::Request xdump::cli::read_request(const utils::arguments::ArgParser& parser, const std::vector<std::string>& argv)

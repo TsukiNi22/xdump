@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=xdump
+GenericName=Linux setup
+Comment=Rebuild a Linux setup from one editable profile
+Comment[fr]=Reconstruire une installation Linux depuis un profil modifiable
+Exec=xdump --gui
+Icon=preferences-system
+Terminal=false
+Categories=System;Settings;

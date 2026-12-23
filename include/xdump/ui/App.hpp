@@ -50,6 +50,7 @@ class App {
         _nodiscard int doctor_(const xdump::workspace::Settings& settings, xdump::cli::Io& io) const;
         _nodiscard int command_(const xdump::workspace::Settings& settings, xdump::cli::Io& io);
         _nodiscard int transfer_(const xdump::workspace::Settings& settings, xdump::cli::Io& io); // export, import, capture
+        _nodiscard int window_(xdump::workspace::Settings& settings);
 
     public:
         // ---------- Pre-Function -------- //

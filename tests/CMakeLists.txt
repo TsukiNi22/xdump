@@ -8,6 +8,7 @@ set(SRC
     # Core (sub-part: profile)
     core/profile/Profile.cpp
     core/profile/reader.cpp
+    core/profile/editor.cpp
 
     # Core (sub-part: safety)
     core/safety/validate.cpp
@@ -37,6 +38,8 @@ set(SRC
 
     ## Core (sub-part: sync)
     core/sync/bundle.cpp
+    core/sync/folder.cpp
+    core/sync/git.cpp
 
     ## Core (sub-part: capture)
     core/capture/capture.cpp
@@ -50,6 +53,7 @@ set(SRC
     # Ui (sub-part: cli)
     ui/cli/commands.cpp
     ui/cli/transfer.cpp
+    ui/cli/sync.cpp
     ui/cli/Request.cpp
 
     # Ui (sub-part: tty)

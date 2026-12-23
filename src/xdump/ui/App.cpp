@@ -22,6 +22,8 @@ File Description:
 #include <utils/utils.hpp>
 #include "xdump/ui/cli/transfer.hpp"
 #include "xdump/ui/tty/session.hpp"
+#include "xdump/ui/cli/sync.hpp"
+#include "xdump/ui/gui/gui.hpp"
 #include "xdump/ui/App.hpp"
 #include <x/term/tui/terminal/capabilities.hpp>
 #include <x/term/tui/terminal/ITerminal.hpp>
@@ -86,6 +88,19 @@ int xdump::ui::App::doctor_(const xdump::workspace::Settings& settings, xdump::c
     return x::app::healthy(findings) ? OK : KO;
 }
 
+int xdump::ui::App::window_(xdump::workspace::Settings& settings)
+{
+    std::filesystem::path folder;
+
+    try {
+        folder = this->profile_(settings);
+    } catch (const utils::exception::IException&) {
+        if (!this->_request.value("profile").empty()) throw;
+        folder.clear(); // none chosen: the window asks
+    }
+    return xdump::gui::run_gui(this->_host, settings, folder);
+}
+
 int xdump::ui::App::command_(const xdump::workspace::Settings& settings, xdump::cli::Io& io)
 {
     xdump::workspace::Workspace workspace(this->_host, xdump::workspace::this_system(), this->profile_(settings));
@@ -133,5 +148,9 @@ void xdump::ui::App::run(void)
     if (this->_request.common.doctor) this->_code = this->doctor_(settings, io);
     else if (command == "profile") this->chooseProfile_(settings, io);
     else if (command == "export" || command == "import" || command == "capture") this->_code = this->transfer_(settings, io);
+    else if (command == "sync")
+        this->_code = xdump::cli::sync_profile(this->_host, settings, this->profile_(settings), x::app::Paths("xdump").state(),
+            this->_request, io);
+    else if (command.empty() && this->_request.common.interface == x::app::Interface::Gui) this->_code = this->window_(settings);
     else this->_code = this->command_(settings, io);
 }

@@ -24,6 +24,7 @@ File Description:
     #include <utils/utils.hpp>              // _nodiscard
     #include "xdump/core/host/IHost.hpp"    // xdump::host::IHost
     #include <algorithm>                    // std::find
+    #include <utility>                      // std::pair
     #include <string>                       // std::string
     #include <vector>                       // std::vector
     #include <set>                          // std::set
@@ -72,6 +73,8 @@ class FakeHost: public xdump::host::IHost {
         std::set<std::string> userInstalled; // packages asked for, for the capture
         std::set<std::string> userUnits;     // units the user enabled, for the capture
         std::vector<std::string> ran;   // commands that change something, "root: " in front of the root ones
+        std::vector<std::string> queried; // commands asked without changing anything
+        std::vector<std::pair<std::string, x::app::CommandResult>> answers; // of query: the first whose text the command holds
         std::string failing;            // a command holding this text fails
         int statusCode = 1;             // of status.sh
         bool refuse = false;            // the password of root is not given
@@ -82,6 +85,9 @@ class FakeHost: public xdump::host::IHost {
             x::app::CommandResult result{0, "", false, false};
             const std::string text = this->joined_(command);
 
+            this->queried.push_back(text);
+            for (const auto &[part, answer]: this->answers)
+                if (text.find(part) != std::string::npos) return answer;
             if (text.find("--userinstalled") != std::string::npos) {
                 for (const std::string& name: this->userInstalled)
                     result.output += name + "\n";
@@ -126,6 +132,14 @@ class FakeHost: public xdump::host::IHost {
             if (!this->failing.empty() && text.find(this->failing) != std::string::npos) return {1, false, ""};
             this->apply_(command);
             return {0, false, ""};
+        };
+
+        // A command asked holding the text
+        _nodiscard inline bool looked(const std::string& text) const
+        {
+            for (const std::string& command: this->queried)
+                if (command.find(text) != std::string::npos) return true;
+            return false;
         };
 
         // A command ran holding the text

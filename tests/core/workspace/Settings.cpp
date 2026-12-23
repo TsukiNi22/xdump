@@ -80,3 +80,30 @@ TEST(FindProfile, NoneAnywhere) {
     EXPECT_EQ(tests::tools::thrown([&](void) {(void)xdump::workspace::find_profile("", "", settings, sandbox.path());}),
         utils::exception::InternalCode::Read);
 }
+
+TEST(Settings, SyncFolderOfAProfileWithDots) {
+    x::testkit::Sandbox sandbox;
+    xdump::workspace::Settings settings(sandbox.path("settings.json"));
+
+    settings.setSyncFolder("/tmp/my.profile", "/tmp/copy");
+    xdump::workspace::Settings read(sandbox.path("settings.json"));
+    read.load();
+
+    EXPECT_EQ(read.syncFolder("/tmp/my.profile"), "/tmp/copy");
+    EXPECT_TRUE(read.syncFolder("/tmp/other").empty());
+
+    read.setSyncFolder("/tmp/my.profile", {});
+    EXPECT_TRUE(read.syncFolder("/tmp/my.profile").empty());
+}
+
+TEST(Settings, OptionsKept) {
+    x::testkit::Sandbox sandbox;
+    xdump::workspace::Settings settings(sandbox.path("settings.json"));
+
+    EXPECT_TRUE(settings.option("theme").empty());
+    settings.setOption("theme", "dark");
+    xdump::workspace::Settings read(sandbox.path("settings.json"));
+    read.load();
+
+    EXPECT_EQ(read.option("theme"), "dark");
+}

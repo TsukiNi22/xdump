@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
+## [0.3.0]
+
+### Added
+- `sync`: the profile kept in a git repository (commit automatic, push after confirmation, secret scan, public repository warning) or in a folder (conflicts never overwritten)
+- Window (Qt 6, `--gui`): modules with their plan, apply and revert, sync, theme and language
+- Editing without TOML: modules created, changed and removed, files of the home added
+
 ## [0.2.0]
 
 ### Added

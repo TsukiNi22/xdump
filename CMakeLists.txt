@@ -1,13 +1,14 @@
 cmake_minimum_required(VERSION 3.20)
 set(TARGET xdump)
 set(CMAKE_CXX_COMPILER clang++)
-project(${TARGET} VERSION 0.2.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.3.0 LANGUAGES CXX)
 
 # =========================
 # Options
 # =========================
 option(XDUMP_STABLE_RELEASE "Channel as stable release" OFF)
 option(BUILD_TESTS "Build unit tests" OFF)
+option(XDUMP_GUI "Window of xdump (Qt 6), when Qt is found" ON)
 
 # =========================
 # Compilateur & Standard
@@ -27,7 +28,17 @@ set(X_COMPONENTS app term suite security)
 if(BUILD_TESTS)
     list(APPEND X_COMPONENTS testkit testkit_term) # fakes of the tests
 endif()
-find_package(libx 0.6 CONFIG REQUIRED COMPONENTS ${X_COMPONENTS}) # Shared parts of the x applications
+find_package(libx 0.6 CONFIG REQUIRED COMPONENTS ${X_COMPONENTS} OPTIONAL_COMPONENTS design ui) # Shared parts of the x applications
+
+set(XDUMP_WITH_GUI OFF)
+if(XDUMP_GUI)
+    find_package(Qt6 6.4 QUIET COMPONENTS Core Gui Widgets) # Window of xdump
+    if(Qt6_FOUND AND TARGET x::ui)
+        set(XDUMP_WITH_GUI ON)
+    else()
+        message(STATUS "Window of xdump skipped: Qt 6 or x::ui not found")
+    endif()
+endif()
 
 # Ccache
 find_program(CCACHE_PROGRAM ccache)
@@ -60,6 +71,7 @@ set(SRC_CORE
     ## Core (sub-part: profile)
     src/xdump/core/profile/Profile.cpp
     src/xdump/core/profile/reader.cpp
+    src/xdump/core/profile/editor.cpp
 
     ## Core (sub-part: safety)
     src/xdump/core/safety/validate.cpp
@@ -90,6 +102,8 @@ set(SRC_CORE
 
     ## Core (sub-part: sync)
     src/xdump/core/sync/bundle.cpp
+    src/xdump/core/sync/folder.cpp
+    src/xdump/core/sync/git.cpp
 
     ## Core (sub-part: capture)
     src/xdump/core/capture/capture.cpp
@@ -109,6 +123,7 @@ set(SRC_UI
     src/xdump/ui/cli/commands.cpp
     src/xdump/ui/cli/transfer.cpp
     src/xdump/ui/cli/Request.cpp
+    src/xdump/ui/cli/sync.cpp
 
     ## Ui (sub-part: tty)
     src/xdump/ui/tty/session.cpp
@@ -117,6 +132,23 @@ set(SRC_UI
     ## Ui (sub-part: app)
     src/xdump/ui/App.cpp
 )
+
+## Ui (sub-part: gui), Qt window or its absence
+if(XDUMP_WITH_GUI)
+    list(APPEND SRC_UI
+        src/xdump/ui/gui/gui.cpp
+        src/xdump/ui/gui/texts.cpp
+        src/xdump/ui/gui/dialogs.cpp
+        src/xdump/ui/gui/Tasks.cpp
+        src/xdump/ui/gui/ModulesPage.cpp
+        src/xdump/ui/gui/editor/EditorPage.cpp
+        src/xdump/ui/gui/editor/fields.cpp
+        src/xdump/ui/gui/SyncPage.cpp
+        src/xdump/ui/gui/MainWindow.cpp
+    )
+else()
+    list(APPEND SRC_UI src/xdump/ui/gui/none.cpp)
+endif()
 
 add_library(${TARGET}_core STATIC ${SRC_CORE})
 add_library(${TARGET}_ui STATIC ${SRC_UI})
@@ -153,6 +185,15 @@ target_link_libraries(${TARGET}_ui PUBLIC
     x::term
     x::suite
 )
+if(XDUMP_WITH_GUI)
+    target_link_libraries(${TARGET}_ui PUBLIC
+        x::design
+        x::ui
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+    )
+endif()
 target_link_libraries(${TARGET} PRIVATE ${TARGET}_ui)
 
 # =========================
@@ -169,6 +210,9 @@ x_build_types(${TARGET})
 include(GNUInstallDirs)
 install(TARGETS ${TARGET} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${TARGET})
+if(XDUMP_WITH_GUI)
+    install(FILES packaging/${TARGET}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+endif()
 install(DIRECTORY profiles/example DESTINATION ${CMAKE_INSTALL_DATADIR}/${TARGET}
     USE_SOURCE_PERMISSIONS
 )
@@ -193,8 +237,8 @@ x_packaging_begin(
     RELEASE "${PACKAGE_RELEASE}"
 )
 x_package(NAME ${TARGET} SUMMARY "Rebuilds a Linux setup from one editable profile"
-    RPM curl openssl-libs bash
-    DEB curl "libssl3 | libssl3t64" bash
-    ARCH curl openssl bash
+    RPM curl git openssl-libs bash
+    DEB curl git "libssl3 | libssl3t64" bash
+    ARCH curl git openssl bash
 )
 x_packaging_end()
