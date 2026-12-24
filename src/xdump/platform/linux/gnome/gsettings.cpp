@@ -97,6 +97,7 @@ std::vector<std::string> xdump::platform::reset_command(const std::string& schem
 
 bool xdump::platform::same_value(std::string_view current, std::string_view wanted) // xstyle: ignore CPP-SINGLE-STATEMENT (normalized is internal)
 {
+    if (current.empty()) return wanted.empty(); // dconf reads nothing for an unset key, which is not the string ''
     return normalized(current) == normalized(wanted);
 }
 
