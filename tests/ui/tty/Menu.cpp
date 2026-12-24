@@ -66,11 +66,11 @@ TEST(Menu, ChoosesTheSelectedOrTheChecked) {
 
     EXPECT_EQ(menu.chosen(), std::vector<std::string>{"base"});
 
-    (void)press(menu, "\x1b[B"); // xstyle: ignore LU-ANSI
+    (void)press(menu, "\x1b[B"); // xstyle: ignore LU-ANSI - test data: the sequence itself is checked
     EXPECT_EQ(menu.chosen(), std::vector<std::string>{"more"});
 
     (void)press(menu, " ");
-    (void)press(menu, "\x1b[A"); // xstyle: ignore LU-ANSI
+    (void)press(menu, "\x1b[A"); // xstyle: ignore LU-ANSI - test data: the sequence itself is checked
     (void)press(menu, " ");
     EXPECT_EQ(menu.chosen(), (std::vector<std::string>{"base", "more"}));
 }

@@ -26,7 +26,7 @@ File Description:
 #include <cstdlib>
 
 // One of two builds: gui.cpp, none.cpp
-_nodiscard bool xdump::gui::gui_available(void) // xstyle: ignore CPP-SINGLE-STATEMENT
+_nodiscard bool xdump::gui::gui_available(void) // xstyle: ignore CPP-SINGLE-STATEMENT - variant of this build, not() of the stub
 {
     return std::getenv("DISPLAY") != nullptr || std::getenv("WAYLAND_DISPLAY") != nullptr;
 }
