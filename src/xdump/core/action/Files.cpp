@@ -29,7 +29,7 @@ File Description:
 #include <algorithm>
 #include <optional>
 
-static bool exists(const std::filesystem::path& path)
+static bool present(const std::filesystem::path& path)
 {
     std::error_code error;
     const std::filesystem::file_status status = std::filesystem::symlink_status(path, error);
@@ -269,7 +269,7 @@ void xdump::action::Files::revert(const xdump::plan::Context& context, const xdu
         xdump::action::forget_record(module, target.string() + " left as it is", index, plan);
         return;
     }
-    if (existed && !exists(backup)) {
+    if (existed && !present(backup)) {
         plan.notices.push_back(module.name + ": backup lost, " + target.string() + " can't be restored: " + backup.string());
         return;
     }
