@@ -25,7 +25,7 @@ File Description:
 
     #define _Attribute
     #include <utils/utils.hpp>              // _nodiscard
-    #include "../../../core/host/IHost.hpp" // xdump::host::IHost
+    #include "../host/IHost.hpp" // xdump::host::IHost
     #include <string_view>                  // std::string_view
     #include <optional>                     // std::optional
     #include <string>                       // std::string
