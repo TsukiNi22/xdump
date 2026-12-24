@@ -39,6 +39,64 @@ jobs:
       windows: false
     secrets: inherit
 
+  # [vm] in the commit message: the packages (nothing published), then the tests which change a system, run in
+  # containers and in virtual machines thrown away after
+  vm-packages:
+    needs: [decide, tests]
+    if: github.ref_type == 'branch' && needs.decide.outputs.build != 'true' && contains(github.event.head_commit.message, '[vm]')
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.7.0
+    with:
+      stable-option: XDUMP_STABLE_RELEASE
+      dependencies: --repofrompath=universe-libx,https://tsukini22.github.io/libx/fedora/$releasever/$basearch --setopt=universe-libx.gpgkey=https://tsukini22.github.io/my-universe/RPM-GPG-KEY-tsukini --setopt=universe-libx.gpgcheck=1 libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel
+      packages: xdump
+      windows: false
+      publish: false
+
+  containers:
+    needs: vm-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          name: compiled-packages
+          path: packages
+
+      - name: Apply and revert the example on each family
+        run: bash tests/container/run.sh packages
+
+  vm:
+    needs: vm-packages
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [fedora, debian, arch]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          name: compiled-packages
+          path: packages
+
+      - name: Install QEMU and open KVM
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils cloud-image-utils ovmf
+          sudo chmod 666 /dev/kvm
+
+      - name: Boot, udev and login in a virtual machine
+        run: bash tests/vm/host.sh ${{ matrix.family }} packages
+        timeout-minutes: 30
+
   release:
     needs: packages
     if: github.ref_type == 'tag'

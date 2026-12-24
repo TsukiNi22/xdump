@@ -28,6 +28,7 @@ What the unit tests can't check: a real terminal, a real password prompt, real p
 - [ ] The same profile in a session without GNOME: the module is skipped, nothing else fails
 
 ## Boot, udev and login (in a VM with a snapshot)
+A commit with `[vm]` runs these and the containers in the CI (`tests/vm/host.sh`, which also runs on a computer with KVM). What is left by hand: the screen of the boot, a touch of a real key.
 - [ ] `XDUMP_VM=throwaway tests/vm/boot.sh apply` on fedora, debian and arch (EFI VM), reboot: the menu shows, the boot screen theme is the new one; then `boot.sh revert` and reboot
 - [ ] `XDUMP_VM=throwaway tests/vm/udev.sh`: the rule is written, loaded and removed
 - [ ] `XDUMP_VM=throwaway tests/vm/login.sh`, a root shell open aside: `sudo` still asks and works before and after; with an enrolled key, a touch is enough
