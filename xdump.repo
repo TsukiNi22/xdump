@@ -1,0 +1,6 @@
+[xdump]
+name=xdump repository
+baseurl=https://tsukini22.github.io/xdump/fedora/$releasever/$basearch
+enabled=1
+gpgcheck=1
+gpgkey=https://tsukini22.github.io/xdump/RPM-GPG-KEY-tsukini
