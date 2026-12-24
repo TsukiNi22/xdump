@@ -1,5 +1,5 @@
 set(TARGET unit_tests)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}) # TARGET destination
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}) # TARGET destination
 
 find_package(GTest REQUIRED)
 
