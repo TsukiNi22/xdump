@@ -2,6 +2,9 @@
 
 Rebuilds your Linux setup (packages, dotfiles, services, desktop, boot, login) from one editable profile.
 
+> [!IMPORTANT]
+> Linux only: it restores GRUB, PAM, udev, systemd, GNOME settings and distribution packages. No Windows version.
+
 ### Table of Contents
  - [Features](#features)
  - [Dependencies](#dependencies)
