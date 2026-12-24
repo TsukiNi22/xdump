@@ -24,12 +24,12 @@ File Description:
     /* INCLUDE */
 
     #define _Attribute
-    #include <utils/utils.hpp>              // _nodiscard
+    #include <utils/utils.hpp>   // _nodiscard
     #include "../host/IHost.hpp" // xdump::host::IHost
-    #include <string_view>                  // std::string_view
-    #include <optional>                     // std::optional
-    #include <string>                       // std::string
-    #include <vector>                       // std::vector
+    #include <string_view>       // std::string_view
+    #include <optional>          // std::optional
+    #include <string>            // std::string
+    #include <vector>            // std::vector
 
 namespace xdump::platform { // namespace start
 //----------------------------------------------------------------//
