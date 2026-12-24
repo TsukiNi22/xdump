@@ -19,8 +19,8 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xdump/platform/linux/gnome/gsettings.hpp"
 #include "xdump/core/action/Shortcuts.hpp"
+#include "xdump/core/gnome/gsettings.hpp"
 #include "xdump/core/safety/validate.hpp"
 #include "xdump/core/safety/secrets.hpp"
 #include "xdump/core/capture/gnome.hpp"

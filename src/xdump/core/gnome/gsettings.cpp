@@ -19,7 +19,7 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xdump/platform/linux/gnome/gsettings.hpp"
+#include "xdump/core/gnome/gsettings.hpp"
 #include <array>
 
 // "uint32 5", "@as []": the type written in front of a value
@@ -95,7 +95,7 @@ std::vector<std::string> xdump::platform::reset_command(const std::string& schem
     return {"gsettings", "reset", schema, key};
 }
 
-bool xdump::platform::same_value(std::string_view current, std::string_view wanted) // xstyle: ignore CPP-SINGLE-STATEMENT (normalized is internal)
+bool xdump::platform::same_value(std::string_view current, std::string_view wanted)
 {
     if (current.empty()) return wanted.empty(); // dconf reads nothing for an unset key, which is not the string ''
     return normalized(current) == normalized(wanted);

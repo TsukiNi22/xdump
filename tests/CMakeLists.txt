@@ -52,8 +52,10 @@ set(SRC
     ## Core (sub-part: capture)
     core/capture/capture.cpp
 
+    # Core (sub-part: gnome)
+    core/gnome/gsettings.cpp
+
     # Platform
-    platform/linux/gnome/gsettings.cpp
     platform/family.cpp
 
     # Helper

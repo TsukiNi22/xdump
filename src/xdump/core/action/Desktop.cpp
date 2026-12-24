@@ -19,7 +19,7 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xdump/platform/linux/gnome/gsettings.hpp"
+#include "xdump/core/gnome/gsettings.hpp"
 #include "xdump/core/action/Desktop.hpp"
 #include "xdump/core/action/claims.hpp"
 #include <algorithm>

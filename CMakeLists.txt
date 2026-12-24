@@ -120,8 +120,10 @@ set(SRC_CORE
     src/xdump/core/capture/capture.cpp
     src/xdump/core/capture/gnome.cpp
 
+    ## Core (sub-part: gnome)
+    src/xdump/core/gnome/gsettings.cpp
+
     ## Platform
-    src/xdump/platform/linux/gnome/gsettings.cpp
     src/xdump/platform/linux/fedora/Fedora.cpp
     src/xdump/platform/linux/debian/Debian.cpp
     src/xdump/platform/linux/arch/Arch.cpp
