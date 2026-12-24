@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
 
+# The package repository of libx is not in the CI images: added to every install (signatures checked)
 jobs:
   decide:
     uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.7.0
@@ -23,7 +24,7 @@ jobs:
     if: needs.decide.outputs.ignore == 'false'
     uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.7.0
     with:
-      dependencies: libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel tomlplusplus-devel openssl-devel gtest-devel
+      dependencies: --repofrompath=universe-libx,https://tsukini22.github.io/libx/fedora/$releasever/$basearch --setopt=universe-libx.gpgkey=https://tsukini22.github.io/my-universe/RPM-GPG-KEY-tsukini --setopt=universe-libx.gpgcheck=1 libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel tomlplusplus-devel openssl-devel gtest-devel
       windows: false
 
   packages:
@@ -33,7 +34,7 @@ jobs:
     with:
       stable: ${{ needs.decide.outputs.stable }}
       stable-option: XDUMP_STABLE_RELEASE
-      dependencies: libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel
+      dependencies: --repofrompath=universe-libx,https://tsukini22.github.io/libx/fedora/$releasever/$basearch --setopt=universe-libx.gpgkey=https://tsukini22.github.io/my-universe/RPM-GPG-KEY-tsukini --setopt=universe-libx.gpgcheck=1 libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel
       packages: xdump
       windows: false
     secrets: inherit
