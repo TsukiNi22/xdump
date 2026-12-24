@@ -4,6 +4,7 @@ set -euo pipefail
 # The udev module of xdump in a VM: the rule is written and loaded, then removed.
 # See common.sh for the usage.
 
+# shellcheck source=tests/vm/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 rule=/etc/udev/rules.d/70-xdump-example.rules

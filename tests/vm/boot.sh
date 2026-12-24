@@ -4,6 +4,7 @@ set -euo pipefail
 # Boot settings of xdump in a VM: boot menu, boot screen and, on an EFI system, the boot order.
 # See common.sh for the usage. After `apply`, reboot: the menu shows for three seconds.
 
+# shellcheck source=tests/vm/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 order() {

@@ -4,6 +4,7 @@ set -euo pipefail
 # The login module of xdump in a VM: a rule of PAM for sudo, then removed. sudo must work both times.
 # See common.sh for the usage. Keep a root shell open in another terminal: it is the way back.
 
+# shellcheck source=tests/vm/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 service=/etc/pam.d/sudo
