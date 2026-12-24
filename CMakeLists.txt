@@ -244,6 +244,13 @@ add_custom_target(get_unregistered_files
 # =========================
 # Package Building
 # =========================
+# What the package workflow of the CI builds
+add_custom_target(package_release
+    COMMAND ${CMAKE_COMMAND} -S ${CMAKE_SOURCE_DIR} -B ${CMAKE_BINARY_DIR} -DCMAKE_BUILD_TYPE=Optimized
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target package --parallel
+    VERBATIM
+)
+
 include(${libx_CMAKE_DIR}/XPackaging.cmake)
 x_packaging_begin(
     FILE ${TARGET}
