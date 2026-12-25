@@ -9,32 +9,31 @@ on:
 permissions:
   contents: write
 
-# The package repository of libx is not in the CI images: added to every install (signatures checked)
 jobs:
   decide:
-    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.8.0
 
   lint:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.8.0
 
   tests:
     needs: decide
     if: needs.decide.outputs.ignore == 'false'
-    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.8.0
     with:
-      dependencies: --repofrompath=universe-libx,https://tsukini22.github.io/libx/fedora/$releasever/$basearch --setopt=universe-libx.gpgkey=https://tsukini22.github.io/my-universe/RPM-GPG-KEY-tsukini --setopt=universe-libx.gpgcheck=1 libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel tomlplusplus-devel openssl-devel gtest-devel
+      dependencies: libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel tomlplusplus-devel openssl-devel gtest-devel
       windows: false
 
   packages:
     needs: [decide, tests]
     if: needs.decide.outputs.build == 'true'
-    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.8.0
     with:
       stable: ${{ needs.decide.outputs.stable }}
       stable-option: XDUMP_STABLE_RELEASE
-      dependencies: --repofrompath=universe-libx,https://tsukini22.github.io/libx/fedora/$releasever/$basearch --setopt=universe-libx.gpgkey=https://tsukini22.github.io/my-universe/RPM-GPG-KEY-tsukini --setopt=universe-libx.gpgcheck=1 libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel
+      dependencies: libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel
       packages: xdump
       windows: false
     secrets: inherit
@@ -44,10 +43,10 @@ jobs:
   vm-packages:
     needs: [decide, tests]
     if: github.ref_type == 'branch' && needs.decide.outputs.build != 'true' && contains(github.event.head_commit.message, '[vm]')
-    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.8.0
     with:
       stable-option: XDUMP_STABLE_RELEASE
-      dependencies: --repofrompath=universe-libx,https://tsukini22.github.io/libx/fedora/$releasever/$basearch --setopt=universe-libx.gpgkey=https://tsukini22.github.io/my-universe/RPM-GPG-KEY-tsukini --setopt=universe-libx.gpgcheck=1 libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel
+      dependencies: libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel
       packages: xdump
       windows: false
       publish: false
@@ -100,13 +99,13 @@ jobs:
   release:
     needs: packages
     if: github.ref_type == 'tag'
-    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.8.0
     secrets:
       XSUITE_UPDATE_KEY: ${{ secrets.XSUITE_UPDATE_KEY }}
 
   docs:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.8.0
     with:
       exclude: dev

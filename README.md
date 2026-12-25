@@ -43,7 +43,7 @@ Build requirements (only needed for the [Quick Setup 1](#quick-setup---1-all)):
 | CMake | 3.20 | `cmake` | `cmake` |
 | Clang | C++20 | `clang` | `clang` |
 | libutils | 5.0 | `libutils` | `libutils` |
-| libx | 0.7 | `libx libx-ui-dev` | `libx libx-ui-dev` |
+| libx | 0.8 | `libx libx-ui-dev` | `libx libx-ui-dev` |
 | Qt (window, off with `-DXDUMP_GUI=OFF`) | 6.5 | `qt6-qtbase-devel` | `qt6-base-dev` |
 | JSON and TOML headers | - | `json-devel tomlplusplus-devel` | `nlohmann-json3-dev libtomlplusplus-dev` |
 

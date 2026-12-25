@@ -30,7 +30,7 @@ set(X_COMPONENTS app term suite security)
 if(BUILD_TESTS)
     list(APPEND X_COMPONENTS testkit testkit_term) # fakes of the tests
 endif()
-find_package(libx 0.7 CONFIG REQUIRED COMPONENTS ${X_COMPONENTS} OPTIONAL_COMPONENTS design ui) # Shared parts of the x applications
+find_package(libx 0.8 CONFIG REQUIRED COMPONENTS ${X_COMPONENTS} OPTIONAL_COMPONENTS design ui) # Shared parts of the x applications
 
 set(XDUMP_WITH_GUI OFF)
 if(XDUMP_GUI)
