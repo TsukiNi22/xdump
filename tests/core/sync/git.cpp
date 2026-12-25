@@ -27,6 +27,7 @@ File Description:
 #include <gtest/gtest.h>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -94,6 +95,23 @@ TEST(GitSync, NothingToCommit) {
 
     EXPECT_FALSE(git.commit("sync").done);
     EXPECT_FALSE(repository.host.looked(" commit "));
+}
+
+TEST(GitSync, PendingKeepsTheNewNameOfARename) {
+    Repository repository;
+    const std::string end(1, '\0');
+    repository.answer("status --porcelain", "R  new name" + end + "old name" + end + entry_of("other"));
+    xdump::sync::GitSync git(repository.host, repository.folder);
+
+    EXPECT_EQ(git.pending(), (std::vector<std::string>{"new name", "other"}));
+}
+
+TEST(GitSync, RemoteWithoutItsLineEnd) {
+    Repository repository;
+    repository.answer("remote get-url", "git@example.org:someone/profile.git\n");
+    xdump::sync::GitSync git(repository.host, repository.folder);
+
+    EXPECT_EQ(git.remote(), "git@example.org:someone/profile.git");
 }
 
 TEST(GitSync, SecretStopsTheCommit) {
