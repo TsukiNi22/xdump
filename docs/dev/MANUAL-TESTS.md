@@ -1,11 +1,11 @@
 # Manual tests
 
 What no machine proves: a real terminal, a real password prompt, a real screen, a real key.
-The CI installs each package in a clean container; a commit with `[vm]` also applies and reverts the example in containers and runs the boot, udev and login modules in virtual machines (`tests/vm/host.sh`, also on a computer with KVM).
+The CI installs each package in a clean container; a commit with `[vm]` also, in containers, applies and reverts the example, carries a capture to a fresh one and runs the desktop module on a GNOME without a screen (`tests/container/run.sh`), and runs the boot, udev and login modules in virtual machines (`tests/vm/host.sh`, also on a computer with KVM).
 
 ## Capture
 - [ ] `xdump capture <folder>` on a used machine: no key, token nor browser data in the folder
-- [ ] Apply that profile in a fresh VM: packages, flatpaks, dotfiles and user services are back
+- [ ] Apply that profile in a fresh VM: its flatpaks and user services are back
 
 ## Terminal
 - [ ] `xdump` in `profiles/example`: check modules, `p`, `t`, `a`, then `r`; narrow the terminal under 70 columns
@@ -20,10 +20,7 @@ The CI installs each package in a clean container; a commit with `[vm]` also app
 - [ ] `xdump sync git <private repository>` then `push` and `pull` on a second machine; a public repository asks again
 
 ## Desktop (GNOME, in a VM)
-- [ ] `apply desktop` of the example: dark theme, weekday in the clock, `Super+Return` opens a terminal; the shortcuts that were there still work
-- [ ] `revert desktop`: theme, clock and shortcut list back to what they were
-- [ ] `capture` on a tweaked desktop, then apply in a fresh VM: same theme, preferences and shortcuts
-- [ ] The same profile in a session without GNOME: the module is skipped, nothing else fails
+- [ ] `apply desktop` of the example, on the screen: the theme turns dark, the clock shows the weekday, `Super+Return` opens a terminal
 
 ## Boot, udev and login (in a VM with a snapshot, never on a used computer)
 - [ ] After `boot.sh apply` and a reboot: the menu shows and the boot screen theme is the new one, on the screen of the VM
