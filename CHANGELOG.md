@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The DEB package starts on Debian 13 (it was built against the newer libraries of Fedora)
 - The Arch package holds the files of the application (it was empty)
+- The boot menu is made again on Debian, where `update-grub` is not in the `PATH` of a user
 - A package, flatpak or service listed by several modules is recorded for each, and a revert removes it only with its last applied owner
 - A shortcut which failed to be made is not added to the list of shortcuts
 - A setting, file, boot variable or PAM line written by several modules keeps the value from before the first one, whatever the order of the reverts, and the plan tells the conflict

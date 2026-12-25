@@ -81,7 +81,7 @@ TEST(Family, SplitsAndJoins) {
 TEST(Family, CommandOfTheBootMenu) {
     EXPECT_EQ(xdump::platform::make_family("fedora")->bootMenuCommand(),
         (xdump::platform::Words{"grub2-mkconfig", "-o", "/boot/grub2/grub.cfg"}));
-    EXPECT_EQ(xdump::platform::make_family("debian")->bootMenuCommand(), xdump::platform::Words{"update-grub"});
+    EXPECT_EQ(xdump::platform::make_family("debian")->bootMenuCommand(), xdump::platform::Words{"/usr/sbin/update-grub"});
     EXPECT_EQ(xdump::platform::make_family("arch")->bootMenuCommand(),
         (xdump::platform::Words{"grub-mkconfig", "-o", "/boot/grub/grub.cfg"}));
 }

@@ -7,13 +7,16 @@ set -euo pipefail
 # shellcheck source=tests/vm/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
+# The full path: /usr/sbin is not in the PATH of a Debian user
+theme_tool=/usr/sbin/plymouth-set-default-theme
+
 order() {
     efibootmgr | sed -n 's/^BootOrder: //p'
 }
 
 apply_test() {
     sudo cp -- /etc/default/grub "${work}/grub.before"
-    plymouth-set-default-theme > "${work}/theme.before" 2> /dev/null || true
+    "${theme_tool}" > "${work}/theme.before" 2> /dev/null || true
 
     # The last entry of the firmware goes first
     if command -v efibootmgr > /dev/null && efibootmgr > /dev/null 2>&1; then
@@ -34,7 +37,7 @@ apply_test() {
 revert_test() {
     revert_module boot-menu
     cmp -- /etc/default/grub "${work}/grub.before" || fail "the boot menu settings are not back"
-    [[ "$(plymouth-set-default-theme 2> /dev/null || true)" == "$(cat "${work}/theme.before")" ]] ||
+    [[ "$("${theme_tool}" 2> /dev/null || true)" == "$(cat "${work}/theme.before")" ]] ||
         fail "the boot screen theme is not back"
     [[ ! -f "${work}/order.before" || "$(order)" == "$(cat "${work}/order.before")" ]] || fail "the boot order is not back"
 }

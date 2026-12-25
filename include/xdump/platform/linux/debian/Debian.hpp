@@ -40,7 +40,8 @@ class Debian: public xdump::platform::IFamily {
         // ------------ Function ---------- //
         /* getter */
         _nodiscard std::string_view name(void) const override                  {return "debian";};
-        _nodiscard xdump::platform::Words bootMenuCommand(void) const override {return {"update-grub"};};
+        // The full path: /usr/sbin is not in the PATH of a Debian user
+        _nodiscard xdump::platform::Words bootMenuCommand(void) const override {return {"/usr/sbin/update-grub"};};
 };
 
 } // namespace end
