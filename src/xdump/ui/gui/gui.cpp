@@ -22,13 +22,13 @@ File Description:
 #include "x/ui/widgets/keyboard.hpp"
 #include "xdump/ui/gui/gui.hpp"
 #include "x/ui/theme/Theme.hpp"
+#include <x/app/environment.hpp>
 #include <QApplication>
-#include <cstdlib>
 
 // One of two builds: gui.cpp, none.cpp
 _nodiscard bool xdump::gui::gui_available(void) // xstyle: ignore CPP-SINGLE-STATEMENT - variant of this build, not() of the stub
 {
-    return std::getenv("DISPLAY") != nullptr || std::getenv("WAYLAND_DISPLAY") != nullptr;
+    return x::app::has_display();
 }
 
 int xdump::gui::run_gui(xdump::host::IHost& host, xdump::workspace::Settings& settings, const std::filesystem::path& folder)

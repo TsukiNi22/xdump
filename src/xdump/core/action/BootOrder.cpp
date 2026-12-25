@@ -21,6 +21,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xdump/core/action/BootOrder.hpp"
 #include "xdump/core/action/claims.hpp"
+#include <x/app/text.hpp>
 #include <algorithm>
 #include <optional>
 #include <utility>
@@ -37,27 +38,15 @@ struct Firmware {
     std::vector<BootEntry> entries;
 };
 
-static std::vector<std::string> split_ids(std::string_view text)
+static std::vector<std::string> split_ids(const std::string_view text)
 {
     std::vector<std::string> ids;
 
-    while (!text.empty()) {
-        const std::size_t end = text.find(',');
-        std::string_view id = text.substr(0, end);
-        while (!id.empty() && id.front() == ' ') id.remove_prefix(1);
+    for (const std::string_view piece: x::app::split(text, ',', false)) {
+        const std::string_view id = x::app::trim(piece);
         if (!id.empty()) ids.emplace_back(id);
-        text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
     }
     return ids;
-}
-
-static std::string joined(const std::vector<std::string>& ids)
-{
-    std::string text;
-
-    for (const std::string& id: ids)
-        text += (text.empty() ? "" : ",") + id;
-    return text;
 }
 
 static bool listed(const std::vector<std::string>& ids, const std::string& id)
@@ -121,8 +110,8 @@ static xdump::plan::Step order_step(const std::string& module, const std::vector
     xdump::plan::Step step;
 
     step.module = module;
-    step.title = "set the boot order " + joined(order);
-    step.command = {"efibootmgr", "-q", "-o", joined(order)};
+    step.title = "set the boot order " + x::app::join(order, ",");
+    step.command = {"efibootmgr", "-q", "-o", x::app::join(order, ",")};
     step.root = true;
     return step;
 }
@@ -154,7 +143,7 @@ void xdump::action::BootOrder::plan(const xdump::plan::Context& context, const x
 
     std::vector<std::string> missing;
     const std::vector<std::string> order = wanted_order(*firmware, module.bootOrder, &missing);
-    const std::string written = joined(order);
+    const std::string written = x::app::join(order, ",");
 
     for (const std::string& label: missing)
         plan.notices.push_back(module.name + ": no boot entry named " + label);
@@ -167,7 +156,7 @@ void xdump::action::BootOrder::plan(const xdump::plan::Context& context, const x
 
     // The order before xdump is kept once, by whoever set it first
     const x::app::Value* first = xdump::action::first_claim(mine, others);
-    x::app::Value record = {{"kind", "boot-order"}, {"previous", first ? first->value("previous", "") : joined(firmware->order)},
+    x::app::Value record = {{"kind", "boot-order"}, {"previous", first ? first->value("previous", "") : x::app::join(firmware->order, ",")},
         {"written", written}};
     // An earlier step of the plan may set another order: this one is then set after it
     const std::string pending = xdump::action::planned_argument(plan, {"efibootmgr", "-q", "-o", ""}).value_or(written);
@@ -205,7 +194,7 @@ void xdump::action::BootOrder::revert(const xdump::plan::Context& context, const
         const xdump::action::Claim* staying = xdump::action::staying_claim(context, owners);
         const std::string written = record.value("written", "");
         wanted = staying ? staying->record.value("written", "") : "";
-        if (wanted.empty() || wanted == written || joined(firmware->order) != written) {
+        if (wanted.empty() || wanted == written || x::app::join(firmware->order, ",") != written) {
             xdump::action::forget_record(module, "boot order left to " + (staying ? staying : &owners.back())->module, index, plan);
             return;
         }

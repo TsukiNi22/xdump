@@ -17,26 +17,17 @@ File Description:
 ##  Entry point of xdump
 \**************************************************************/
 #define _Attribute
-#define _Exception
 #include <utils/utils.hpp>
 #include "xdump/ui/App.hpp"
-#include <exception>
-#include <iostream>
+#include <x/app/run.hpp>
 
 _cold int main(int argc, char* argv[])
 {
-    xdump::ui::App app;
+    return x::app::run_main("xdump", [&] {
+        xdump::ui::App app;
 
-    try {
         app.init(argc, argv);
         app.run();
-    } catch (const utils::exception::IException& e) {
-        if (e.isNone() && e.getCode() == utils::exception::InternalCode::Exit) return OK;
-        std::cerr << e.formated() << std::endl;
-        return KO;
-    } catch (const std::exception& e) {
-        std::cerr << e.what() << std::endl;
-        return KO;
-    }
-    return app.exit();
+        return app.exit();
+    });
 }

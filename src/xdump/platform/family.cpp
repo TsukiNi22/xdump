@@ -21,7 +21,7 @@ File Description:
 #include "xdump/platform/linux/fedora/Fedora.hpp"
 #include "xdump/platform/linux/debian/Debian.hpp"
 #include "xdump/platform/linux/arch/Arch.hpp"
-#include <algorithm>
+#include <x/app/text.hpp>
 
 std::unique_ptr<xdump::platform::IFamily> xdump::platform::make_family(std::string_view name)
 {
@@ -76,15 +76,9 @@ std::vector<std::string> xdump::platform::split_lines(std::string_view text)
 {
     std::vector<std::string> lines;
 
-    while (!text.empty()) {
-        const std::size_t end = std::min(text.find('\n'), text.size());
-        std::string_view line = text.substr(0, end);
-        text.remove_prefix(std::min(end + 1, text.size()));
-
-        const std::size_t first = line.find_first_not_of(" \t\r");
-        if (first == std::string_view::npos) continue;
-        line = line.substr(first, line.find_last_not_of(" \t\r") - first + 1);
-        lines.emplace_back(line);
+    for (const std::string_view piece: x::app::split(text, '\n', false)) {
+        const std::string_view line = x::app::trim(piece);
+        if (!line.empty()) lines.emplace_back(line);
     }
     return lines;
 }

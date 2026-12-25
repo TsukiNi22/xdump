@@ -23,6 +23,7 @@ File Description:
 #include "xdump/core/sync/git.hpp"
 #include <x/app/settings/access.hpp>
 #include <x/app/paths/files.hpp>
+#include <x/app/text.hpp>
 #include <system_error>
 #include <optional>
 #include <cstdlib>
@@ -34,26 +35,6 @@ File Description:
 _noreturn static void failed(const std::string& why)
 {
     throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidAction, why);
-}
-
-static std::string trimmed(std::string text)
-{
-    while (!text.empty() && (text.back() == '\n' || text.back() == ' ' || text.back() == '\r'))
-        text.pop_back();
-    return text;
-}
-
-static std::vector<std::string> parts(const std::string& text, const char separator)
-{
-    std::vector<std::string> list;
-    std::size_t start = 0;
-
-    for (std::size_t end = text.find(separator); end != std::string::npos; end = text.find(separator, start)) {
-        list.push_back(text.substr(start, end - start));
-        start = end + 1;
-    }
-    if (start < text.size()) list.push_back(text.substr(start));
-    return list;
 }
 
 std::vector<std::string> xdump::sync::GitSync::command_(const std::vector<std::string>& words) const
@@ -69,7 +50,7 @@ std::string xdump::sync::GitSync::output_(const std::vector<std::string>& words)
 {
     const x::app::CommandResult result = this->_host.query(this->command_(words));
 
-    if (result.code != 0) failed("git " + words.front() + ": " + trimmed(result.output));
+    if (result.code != 0) failed("git " + words.front() + ": " + std::string(x::app::trim(result.output)));
     if (result.truncated) failed("git " + words.front() + ": more than what can be read");
     return result.output;
 }
@@ -93,7 +74,7 @@ std::string xdump::sync::GitSync::remote(void) const
     if (!this->repository()) return "";
 
     const x::app::CommandResult result = this->_host.query(this->command_({"remote", "get-url", "origin"}));
-    return result.code == 0 ? trimmed(result.output) : std::string();
+    return result.code == 0 ? std::string(x::app::trim(result.output)) : std::string();
 }
 
 void xdump::sync::GitSync::setRemote(const std::string& url)
@@ -110,13 +91,14 @@ std::vector<std::string> xdump::sync::GitSync::pending(void) const
 {
     this->checkRepository_();
 
-    const std::vector<std::string> entries = parts(this->output_({"status", "--porcelain", "-z", "--untracked-files=all"}), '\0');
+    const std::string status = this->output_({"status", "--porcelain", "-z", "--untracked-files=all"});
+    const std::vector<std::string_view> entries = x::app::split(status, '\0', false);
     std::vector<std::string> files;
 
     // "XY path", followed by the old path for a rename or a copy
     for (std::size_t i = 0; i < entries.size(); ++i) {
         if (entries[i].size() < 4) continue;
-        files.push_back(entries[i].substr(3));
+        files.emplace_back(entries[i].substr(3));
         if (entries[i][0] == 'R' || entries[i][0] == 'C') ++i;
     }
     return files;
@@ -160,10 +142,10 @@ static std::map<std::string, std::string> added_lines(const std::string& log)
     std::map<std::string, std::string> added;
     std::string file;
 
-    for (const std::string& line: parts(log, '\n')) {
+    for (const std::string_view line: x::app::split(log, '\n', false)) {
         if (line.starts_with("+++ b/")) file = line.substr(6);
         else if (line == "+++ /dev/null") file.clear();
-        else if (line.starts_with("+") && !file.empty()) added[file] += line.substr(1) + "\n";
+        else if (line.starts_with("+") && !file.empty()) added[file] += std::string(line.substr(1)) + "\n";
     }
     return added;
 }
@@ -183,8 +165,9 @@ xdump::sync::Outgoing xdump::sync::GitSync::outgoing(void) const
     if (outgoing.commits == 0) return outgoing;
 
     std::set<std::string> names;
-    for (const std::string& name: parts(this->output_({"log", "-m", "--format=", "--name-only", range}), '\n'))
-        if (!name.empty()) (void)names.insert(name);
+    const std::string listed = this->output_({"log", "-m", "--format=", "--name-only", range});
+    for (const std::string_view name: x::app::split(listed, '\n', false))
+        (void)names.emplace(name);
     for (const std::string& name: names) {
         const std::string reason = xdump::safety::secret_path(name);
         if (!reason.empty()) outgoing.findings.push_back({name, 0, reason + " (in the commits to send)", true});

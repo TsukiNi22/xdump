@@ -251,6 +251,13 @@ add_custom_target(package_release
     VERBATIM
 )
 
+include(${libx_CMAKE_DIR}/XSetup.cmake)
+x_setup_script(
+    NAME ${TARGET}
+    URL https://tsukini22.github.io/${TARGET}
+    OUTPUT setup.sh
+)
+
 include(${libx_CMAKE_DIR}/XPackaging.cmake)
 x_packaging_begin(
     FILE ${TARGET}

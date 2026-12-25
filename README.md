@@ -82,6 +82,8 @@ sudo cmake --install build
 curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xdump/main/setup.sh | bash -s -- --install
 ```
 
+Without `--install` the repository is only registered; `--pre` takes the pre-release package, `--no-sudo` runs as root.
+
 ## Usage
 | Command | What it does |
 | ------- | ------------ |

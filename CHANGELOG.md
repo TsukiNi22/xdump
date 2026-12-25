@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - libx 0.8 is required to build; the CI uses its workflows `v0.8.0`, which sign the RPM of a release when the GPG secrets are set
+- `setup.sh` is the shared one of libx, with `--pre` for the pre-release package
+- An error which stops the application is told as `xdump: message: detail`
 - Each package is built in its own distribution (Fedora, Debian 13, Arch) and installed in a clean container before it is published
 
 ### Fixed

@@ -24,18 +24,10 @@ File Description:
 #include "xdump/core/plan/Engine.hpp"
 #include "xdump/core/action/Pam.hpp"
 #include <x/app/system.hpp>
+#include <x/app/text.hpp>
 #include <algorithm>
 #include <utility>
 #include <chrono>
-
-static std::string joined(const std::vector<std::string>& words)
-{
-    std::string text;
-
-    for (const std::string& word: words)
-        text += (text.empty() ? "" : " ") + word;
-    return text;
-}
 
 static bool listed(const std::vector<std::string>& list, std::string_view word)
 {
@@ -220,7 +212,7 @@ xdump::plan::Plan xdump::plan::Engine::revert(const std::vector<std::string>& na
         std::vector<std::string> gone;
         for (const std::string& need: module.needs)
             if (listed(selected, need)) gone.push_back(need);
-        if (!gone.empty()) plan.notices.push_back(module.name + " stays applied but needs: " + joined(gone));
+        if (!gone.empty()) plan.notices.push_back(module.name + " stays applied but needs: " + x::app::join(gone, " "));
     }
 
     for (const std::string& name: order) {
@@ -259,8 +251,8 @@ std::vector<std::string> xdump::plan::Engine::review(void) const
         if (module.revertScript) lines.push_back(prefix + "runs revert.sh" + as);
         if (module.statusScript) lines.push_back(prefix + "runs status.sh to tell its state");
         const std::vector<std::string> packages = xdump::action::module_packages(module, this->_family.name(), &missing);
-        if (!packages.empty()) lines.push_back(prefix + "installs as root: " + joined(packages));
-        if (!module.flatpaks.empty()) lines.push_back(prefix + "installs flatpaks: " + joined(module.flatpaks));
+        if (!packages.empty()) lines.push_back(prefix + "installs as root: " + x::app::join(packages, " "));
+        if (!module.flatpaks.empty()) lines.push_back(prefix + "installs flatpaks: " + x::app::join(module.flatpaks, " "));
         for (const xdump::profile::FileEntry& entry: module.files) {
             const std::optional<xdump::safety::Risk> risk = xdump::safety::path_risk(entry.target);
             lines.push_back(prefix + (entry.mode == xdump::profile::FileMode::Link ? "links " : "writes ") + entry.target

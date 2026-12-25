@@ -20,18 +20,10 @@ File Description:
 #include <utils/utils.hpp>
 #include "xdump/core/action/Packages.hpp"
 #include "xdump/core/action/claims.hpp"
+#include <x/app/text.hpp>
 #include <algorithm>
 #include <optional>
 #include <map>
-
-static std::string joined(const std::vector<std::string>& words)
-{
-    std::string text;
-
-    for (const std::string& word: words)
-        text += (text.empty() ? "" : " ") + word;
-    return text;
-}
 
 // A record holding the package
 static xdump::action::Matches holding(const std::string& name)
@@ -83,7 +75,7 @@ void xdump::action::Packages::plan(const xdump::plan::Context& context, const xd
     std::vector<std::string> shared; // there, another module installed them
 
     if (!none.empty())
-        plan.notices.push_back(module.name + ": no package on " + std::string(context.family.name()) + " for: " + joined(none));
+        plan.notices.push_back(module.name + ": no package on " + std::string(context.family.name()) + " for: " + x::app::join(none, " "));
     if (names.empty()) return;
 
     const xdump::platform::PackageSet& installed = context.inventory.packages(context.host, context.family);
@@ -95,7 +87,7 @@ void xdump::action::Packages::plan(const xdump::plan::Context& context, const xd
             shared.push_back(name);
     }
     if (!shared.empty())
-        xdump::action::hand_over(module.name, {{"kind", "packages"}, {"names", shared}}, joined(shared), plan);
+        xdump::action::hand_over(module.name, {{"kind", "packages"}, {"names", shared}}, x::app::join(shared, " "), plan);
     if (wanted.empty()) return;
 
     // The names the repositories don't know are left out, so one of them doesn't stop the others
@@ -105,13 +97,13 @@ void xdump::action::Packages::plan(const xdump::plan::Context& context, const xd
         for (const std::string& name: wanted)
             if (!available->contains(name)) unknown.push_back(name);
         std::erase_if(wanted, [&](const std::string& name) {return !available->contains(name);});
-        if (!unknown.empty()) plan.notices.push_back(module.name + ": not found in the repositories, skipped: " + joined(unknown));
+        if (!unknown.empty()) plan.notices.push_back(module.name + ": not found in the repositories, skipped: " + x::app::join(unknown, " "));
     }
     if (wanted.empty()) return;
 
     xdump::plan::Step step;
     step.module = module.name;
-    step.title = "install " + joined(wanted);
+    step.title = "install " + x::app::join(wanted, " ");
     step.command = context.family.installCommand(wanted);
     step.root = true;
     std::vector<std::string> fresh = wanted;
@@ -146,10 +138,10 @@ void xdump::action::Packages::revert(const xdump::plan::Context& context, const 
             names.push_back(name);
     }
     if (!staying.empty())
-        plan.notices.push_back(module.name + ": kept, another applied module needs: " + joined(staying));
+        plan.notices.push_back(module.name + ": kept, another applied module needs: " + x::app::join(staying, " "));
     for (const auto &[owner, packages]: kept) {
-        plan.notices.push_back(module.name + ": kept, another applied module needs: " + joined(packages));
-        xdump::action::hand_over(owner, {{"kind", "packages"}, {"names", packages}}, joined(packages), plan);
+        plan.notices.push_back(module.name + ": kept, another applied module needs: " + x::app::join(packages, " "));
+        xdump::action::hand_over(owner, {{"kind", "packages"}, {"names", packages}}, x::app::join(packages, " "), plan);
     }
     if (names.empty()) {
         xdump::action::forget_record(module, kept.empty() && !owned ? "packages already removed" : "nothing left to remove", index, plan);
@@ -158,7 +150,7 @@ void xdump::action::Packages::revert(const xdump::plan::Context& context, const 
 
     xdump::plan::Step step;
     step.module = module.name;
-    step.title = "remove " + joined(names);
+    step.title = "remove " + x::app::join(names, " ");
     step.command = context.family.removeCommand(names);
     step.root = true;
     step.note = "what depends on these packages is removed too, their configuration files stay";
