@@ -25,7 +25,7 @@ fail() {
 cleanup() {
     local code=$?
     if [[ -f "${work}/qemu.pid" ]]; then kill "$(cat "${work}/qemu.pid")" 2> /dev/null || true; fi
-    if [[ ${code} -ne 0 && -f "${work}/serial.log" ]]; then tail -n 60 "${work}/serial.log" >&2; fi
+    if [[ ${code} -ne 0 && -f "${work}/serial.log" ]]; then tail -n 150 "${work}/serial.log" >&2; fi
     rm -rf -- "${work}"
 }
 trap cleanup EXIT
@@ -87,19 +87,27 @@ boot() {
         -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:${port}-:22"
 }
 
+# A session which stopped answering (a restart) is dropped
+options=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5
+    -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
+
 vm() {
-    ssh -i "${work}/key" -p "${port}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-        -o ConnectTimeout=5 tester@127.0.0.1 "$@"
+    ssh -i "${work}/key" -p "${port}" "${options[@]}" tester@127.0.0.1 "$@"
+}
+
+# With a terminal, as for a user at a shell: xdump asks for the password there
+terminal() {
+    ssh -tt -i "${work}/key" -p "${port}" "${options[@]}" tester@127.0.0.1 "$@"
 }
 
 boot_id() {
-    vm cat /proc/sys/kernel/random/boot_id 2> /dev/null
+    timeout 30 ssh -i "${work}/key" -p "${port}" "${options[@]}" tester@127.0.0.1 cat /proc/sys/kernel/random/boot_id 2> /dev/null
 }
 
 # Waits for a boot other than `$1`
 wait_vm() {
-    local id
-    for _ in $(seq 120); do
+    local id end=$((SECONDS + 420))
+    while ((SECONDS < end)); do
         if id="$(boot_id)" && [[ "${id}" != "$1" ]]; then return 0; fi
         sleep 5
     done
@@ -115,8 +123,7 @@ restart() {
 }
 
 install_packages() {
-    scp -q -i "${work}/key" -P "${port}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-        -r "${packages}" tester@127.0.0.1:packages
+    scp -q -i "${work}/key" -P "${port}" "${options[@]}" -r "${packages}" tester@127.0.0.1:packages
     tar -C "${root}" -cf - tests/vm profiles | vm 'mkdir -p src && tar -C src -xf -'
     case "${family}" in
         fedora) vm 'sudo dnf install -y plymouth plymouth-theme-spinner efibootmgr ./packages/*.rpm' ;;
@@ -139,14 +146,14 @@ vm 'sudo cloud-init status --wait' || true
 install_packages
 restart # a new kernel or a new initramfs may have come with the packages
 
-vm 'XDUMP_VM=throwaway src/tests/vm/udev.sh'
+terminal 'XDUMP_VM=throwaway src/tests/vm/udev.sh'
 check_password "before the login module"
-vm 'XDUMP_VM=throwaway src/tests/vm/login.sh apply'
+terminal 'XDUMP_VM=throwaway src/tests/vm/login.sh apply'
 check_password "with the login module"
-vm 'XDUMP_VM=throwaway src/tests/vm/login.sh revert'
+terminal 'XDUMP_VM=throwaway src/tests/vm/login.sh revert'
 check_password "after the revert"
-vm 'XDUMP_VM=throwaway src/tests/vm/boot.sh apply'
+terminal 'XDUMP_VM=throwaway src/tests/vm/boot.sh apply'
 restart
-vm 'XDUMP_VM=throwaway src/tests/vm/boot.sh revert'
+terminal 'XDUMP_VM=throwaway src/tests/vm/boot.sh revert'
 restart
 echo "ok: ${family}"
