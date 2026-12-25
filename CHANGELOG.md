@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
-## [1.1.0]
+## [v1.1.0] - 2026-12-25
 
 ### Added
 - Boot modules: `[grub]` variables, `[plymouth]` theme and `[boot]` EFI order, each with its revert
